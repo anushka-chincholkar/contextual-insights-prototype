@@ -12,6 +12,7 @@ describe("format", () => {
   })
   it("formats durations by size", () => {
     expect(duration(2.14)).toBe("2.1 ms")
+    expect(duration(0.043)).toBe("0.04 ms")
     expect(duration(84.4)).toBe("84 ms")
     expect(duration(6200)).toBe("6.2 s")
     expect(elapsed(1.5)).toBe("+1.5 ms")

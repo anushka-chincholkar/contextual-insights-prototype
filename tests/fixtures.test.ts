@@ -26,8 +26,8 @@ describe.each(EXAMPLES.map((e) => [e.domain, e] as const))("example %s", (_domai
     }
   })
 
-  it("serves a labelled page from the cache with its deal, inside the budget", () => {
-    const out = runAdRequest(site, `${example.full[0].url}?utm_source=test`)
+  it("serves a labelled page from the cache with its deal, inside the budget", async () => {
+    const out = await runAdRequest(site, `${example.full[0].url}?utm_source=test`)
     expect(out.ok).toBe(true)
     if (!out.ok) return
     expect(out.result.cache).toBe("hit")
@@ -37,13 +37,13 @@ describe.each(EXAMPLES.map((e) => [e.domain, e] as const))("example %s", (_domai
     expect(out.result.price.with).toBeGreaterThanOrEqual(out.result.price.without)
   })
 
-  it("falls back to a quick label for an unseen page", () => {
-    const out = runAdRequest(site, site.unseenPool[0].url)
+  it("falls back to a quick label for an unseen page", async () => {
+    const out = await runAdRequest(site, site.unseenPool[0].url)
     expect(out.ok && out.result.cache).toBe("miss")
     expect(out.ok && out.result.label.label_type).toBe("quick")
   })
 
-  it("rejects another site's page", () => {
-    expect(runAdRequest(site, "https://www.other.example/a")).toEqual({ ok: false, message: `Paste a page from ${site.domain}` })
+  it("rejects another site's page", async () => {
+    expect(await runAdRequest(site, "https://www.other.example/a")).toEqual({ ok: false, message: `Paste a page from ${site.domain}` })
   })
 })
