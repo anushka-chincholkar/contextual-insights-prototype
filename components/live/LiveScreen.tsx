@@ -94,8 +94,7 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
       if (outcome.result.cache === "miss") {
         let queued = false
         if (outcome.pool?.full) {
-          queueExampleUpgrade(site.domain, outcome.result.url)
-          queued = true
+          queued = queueExampleUpgrade(site.domain, outcome.result.url)
         } else if (!site.isExample) {
           queued = queueLiveUpgrade(site.domain, outcome.result.url)
         }
@@ -232,8 +231,9 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
                 <Timeline steps={steps} />
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-4">
                   {/* Buttons have no disabled style (Brief §6), so this one appears once the trace finishes. */}
-                  {done && labelled.length > 0 && (
-                    <Button variant="secondary" onClick={randomLabelled} loading={sending}>
+                  {/* A new request for the same page: shows the next request reading the cache. */}
+                  {done && (
+                    <Button variant="secondary" onClick={() => void send(result.url)} loading={sending}>
                       Fire another
                     </Button>
                   )}

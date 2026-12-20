@@ -9,7 +9,7 @@ import { EXAMPLE_CHIPS } from "@/data/examples"
 
 /*
  * Screen 1, input card (Brief §6 URL input, §7 screen 1): title with the three steps on the right,
- * one 44px input and "Analyse my content", then the example chips (one fixture site, two live demo sites) and the visitor allowance.
+ * one 44px input and "Analyse my content", then the example chips (three live demo sites) and the visitor allowance.
  */
 type Props = {
   value: string
