@@ -75,7 +75,8 @@ function ProgressRow({ page }: { page: PageRecord }) {
 
 export function LabellingCard({ crawl }: { crawl: Crawl }) {
   const chosenCount = crawl.chosen.length
-  const full = crawl.pages.filter((p) => p.state === "full").length
+  // Only the chosen pages count: another page may already have a full label from an earlier visit.
+  const full = crawl.pages.filter((p) => p.state === "full" && crawl.chosen.includes(p.url)).length
   const quick = crawl.pages.filter((p) => p.state === "quick" || p.state === "unreadable").length
   const rows = crawl.pages.slice(0, VISIBLE_ROWS)
   const hidden = crawl.pages.length - rows.length
