@@ -11,7 +11,7 @@ import { LabellingCard } from "@/components/insights/LabellingCard"
 import { WhatsHappeningCard } from "@/components/insights/WhatsHappeningCard"
 import { exampleFor } from "@/data/examples"
 import { getBudget } from "@/lib/api"
-import { startExampleCrawl } from "@/lib/runners"
+import { startExampleCrawl, startSiteClassify } from "@/lib/runners"
 import { useStore } from "@/lib/store"
 import { domainOf, isWebAddress, INVALID_URL_MESSAGE } from "@/lib/url"
 
@@ -27,9 +27,9 @@ export function AddScreen() {
 
   const [value, setValue] = React.useState(() => crawl?.startUrl ?? "")
   const [error, setError] = React.useState<string | null>(null)
-  const [notice, setNotice] = React.useState<string | null>(null)
 
-  const active = crawl !== null && crawl.phase !== "done"
+  const active = crawl !== null && (crawl.phase === "finding" || crawl.phase === "labelling")
+  const failed = crawl?.phase === "failed" ? crawl.error : null
 
   // Handover: when labelling finishes, the site overview opens in this screen's place.
   React.useEffect(() => {
@@ -40,7 +40,6 @@ export function AddScreen() {
   }, [crawl?.phase, crawl?.domain, clearCrawl, router])
 
   function submit(input: string) {
-    setNotice(null)
     if (!isWebAddress(input)) {
       setError(INVALID_URL_MESSAGE)
       return
@@ -51,8 +50,8 @@ export function AddScreen() {
       startExampleCrawl(example)
       return
     }
-    // P1 runs on the example sites only; P2 to P4 add real fetching and labelling.
-    setNotice("Analysing your own site isn't switched on in this build yet. Try one of the examples.")
+    // P2: the pasted page is classified on its own; P4 adds discovery and the five-page pre-crawl.
+    startSiteClassify(input)
   }
 
   return (
@@ -60,9 +59,9 @@ export function AddScreen() {
       <TopBar title="Contextual Insights" domain={active ? crawl.domain : undefined} />
       <PageContent>
         <CardGrid>
-          {notice && (
-            <NoticeBanner variant="info" className="col-span-12">
-              {notice}
+          {failed && (
+            <NoticeBanner variant="error" className="col-span-12">
+              {failed}
             </NoticeBanner>
           )}
           <UrlHeroInput

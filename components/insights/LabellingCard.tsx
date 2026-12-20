@@ -85,13 +85,15 @@ export function LabellingCard({ crawl }: { crawl: Crawl }) {
     <Card className="col-span-12 lg:col-span-8">
       <CardHeader>
         <CardTitle>Labelling your pages</CardTitle>
-        <span className="text-caption text-muted">{crawl.isExample ? "About 15 seconds" : "About 45 seconds"}</span>
+        <span className="text-caption text-muted">
+          {crawl.isExample ? "About 15 seconds" : chosenCount <= 1 ? "About 10 seconds" : "About 45 seconds"}
+        </span>
       </CardHeader>
 
       <p className="mt-3 text-body-sm text-secondary">
         {crawl.phase === "finding"
           ? "Finding your pages…"
-          : `${full} of ${chosenCount} pages fully analysed · ${quick} quick-labelled`}
+          : `${full} of ${chosenCount} ${chosenCount === 1 ? "page" : "pages"} fully analysed · ${quick} quick-labelled`}
       </p>
       <div
         role="progressbar"

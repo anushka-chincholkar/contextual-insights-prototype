@@ -1,6 +1,7 @@
 /*
  * URL cleaning (PRD F3, Plan §6). Tracking parameters removed, trailing slashes and AMP
- * variants merged, host lowercased. The SSRF checks join this module in P2.
+ * variants merged, host lowercased. Shared by the browser and the server; the server-only
+ * safety checks are in lib/server/url-safety.ts.
  */
 
 const TRACKING_PARAMS = /^(utm_.+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|ref|amp)$/i
@@ -62,3 +63,4 @@ export function sectionOf(path: string): string {
   const first = path.split("?")[0].split("/").filter(Boolean)[0]
   return first ? `/${first}` : "/"
 }
+

@@ -7,9 +7,8 @@ export function WhatsHappeningCard({ crawl }: { crawl: Crawl }) {
   const chosen = crawl.chosen
   const finding = crawl.phase === "finding"
   const chosenDone = chosen.every((url) => crawl.pages.find((p) => p.url === url)?.state === "full")
-  const quickDone = crawl.pages
-    .filter((p) => !chosen.includes(p.url))
-    .every((p) => p.state === "quick" || p.state === "unreadable")
+  const others = crawl.pages.filter((p) => !chosen.includes(p.url))
+  const quickDone = others.every((p) => p.state === "quick" || p.state === "unreadable")
 
   const steps: { name: string; detail?: string; status: Status }[] = [
     {
@@ -18,11 +17,13 @@ export function WhatsHappeningCard({ crawl }: { crawl: Crawl }) {
       status: finding ? "running" : "done",
     },
     {
-      name: `Reading and labelling up to ${chosen.length || 5} pages`,
+      name: chosen.length === 1 ? "Reading and labelling your page" : `Reading and labelling up to ${chosen.length || 5} pages`,
       status: finding ? "pending" : chosenDone ? "done" : "running",
     },
-    { name: "Quick labels for the rest", status: finding ? "pending" : quickDone ? "done" : "running" },
   ]
+  // Single-page analysis (P2) has no other pages to quick-label.
+  if (finding || others.length > 0)
+    steps.push({ name: "Quick labels for the rest", status: finding ? "pending" : quickDone ? "done" : "running" })
 
   return (
     <Card className="col-span-12 self-start lg:col-span-4">

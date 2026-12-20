@@ -10,7 +10,7 @@ import type { PageRecord, SiteRecord, TraceResult } from "@/lib/types"
  * browser (use(browser()) inside Suspense), so the persisted state never mismatches server HTML.
  */
 
-export type CrawlPhase = "finding" | "labelling" | "done"
+export type CrawlPhase = "finding" | "labelling" | "done" | "failed"
 
 export type Crawl = {
   domain: string
@@ -22,6 +22,8 @@ export type Crawl = {
   chosen: string[]
   pages: PageRecord[]
   startedAt: number
+  /** Set with phase "failed": the message shown on screen 1. */
+  error?: string
 }
 
 export type Upgrade = {

@@ -1,0 +1,50 @@
+import { EXAMPLES } from "@/data/examples"
+import { kv, type KV } from "@/lib/server/kv"
+import { domainOf, pathOf } from "@/lib/url"
+import type { Label } from "@/lib/types"
+
+/*
+ * Label cache (Plan §6 cache.ts, §3.2). Example sites are read-only and checked first (D14);
+ * then the `labels` store, keyed "<domain>/<encoded path>" so one prefix lists a site.
+ * A full label is never replaced by a quick one. Full labels are also kept in this
+ * instance's memory, the context-store stand-in that /api/ad-request reads first (D7).
+ */
+export function labelKey(url: string): string {
+  return `${domainOf(url)}/${encodeURIComponent(pathOf(url))}`
+}
+
+function exampleLabel(url: string): Label | null {
+  const example = EXAMPLES.find((e) => e.domain === domainOf(url))
+  if (!example) return null
+  return example.full.find((l) => l.url === url) ?? example.quick.find((l) => l.url === url) ?? null
+}
+
+const g = globalThis as typeof globalThis & { __ciLabels?: Map<string, Label> }
+export const memoryLabels: Map<string, Label> = (g.__ciLabels ??= new Map())
+
+export async function getLabel(url: string, store: KV = kv("labels")): Promise<Label | null> {
+  const example = exampleLabel(url)
+  if (example) return example
+  const inMemory = memoryLabels.get(url)
+  if (inMemory) return inMemory
+  const row = await store.get<Label>(labelKey(url))
+  if (row?.data.label_type === "full") memoryLabels.set(url, row.data)
+  return row?.data ?? null
+}
+
+/** Store a label; returns false when a full label already exists and this one is quick. */
+export async function putLabel(label: Label, store: KV = kv("labels")): Promise<boolean> {
+  if (label.label_type === "quick") {
+    const current = await store.get<Label>(labelKey(label.url))
+    if (current?.data.label_type === "full") return false
+  }
+  await store.set(labelKey(label.url), label)
+  if (label.label_type === "full") memoryLabels.set(label.url, label)
+  return true
+}
+
+export async function listSiteLabels(domain: string, store: KV = kv("labels")): Promise<Label[]> {
+  const keys = await store.list(`${domain}/`)
+  const rows = await Promise.all(keys.map((k) => store.get<Label>(k)))
+  return rows.flatMap((r) => (r ? [r.data] : []))
+}

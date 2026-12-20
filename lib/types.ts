@@ -24,6 +24,10 @@ export type Label = {
   suitability: Suitability
   confidence: number
   language: string
+  /** Epoch ms when the label was made (real labels only). */
+  created_at?: number
+  /** Why the label is weaker than usual, for example "Thin page: little text to read". */
+  note?: string
 }
 
 export type PageState = "queued" | "analysing" | "full" | "quick" | "unreadable" | "failed"
@@ -59,6 +63,8 @@ export type SiteRecord = {
   /** Simulated, shown on the overview with the Simulated chip. */
   estimatedUplift: { low: number; high: number }
   analysedAt: number
+  /** Shown as an info banner on the overview, for example why a page only has a quick label. */
+  notice?: string
 }
 
 export type Deal = {
@@ -143,3 +149,15 @@ export type Report = {
   topics: ReportTopic[]
   underpriced: ReportSection[]
 }
+
+/** POST /api/classify outcomes (Plan §7). */
+export type ClassifyResponse =
+  | { status: "ok"; label: Label; cached: boolean }
+  | { status: "wait"; retryAfterMs: number }
+  | { status: "retry" }
+  | { status: "unreadable"; label: Label; reason: string }
+  | { status: "failed"; message: string }
+  | { status: "budget"; label: Label }
+
+/** Error body for 4xx and 5xx responses; message is shown to the reader as is (Plan §7). */
+export type ApiError = { error: { code: string; message: string } }

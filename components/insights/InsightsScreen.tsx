@@ -23,7 +23,7 @@ export function InsightsScreen() {
   const sites = useStore((s) => s.sites)
   const currentSite = useStore((s) => s.currentSite)
   const crawl = useStore((s) => s.crawl)
-  const crawling = crawl !== null && crawl.phase !== "done"
+  const crawling = crawl !== null && (crawl.phase === "finding" || crawl.phase === "labelling")
   const site = siteParam ? sites[siteParam] : undefined
 
   const redirectTo =

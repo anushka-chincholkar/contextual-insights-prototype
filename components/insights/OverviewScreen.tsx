@@ -59,6 +59,11 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
       <div className="flex min-w-0 flex-1">
         <PageContent className={cn("min-w-0", open && "lg:max-w-none")}>
           <CardGrid>
+            {site.notice && (
+              <NoticeBanner variant="info" className="col-span-12">
+                {site.notice}
+              </NoticeBanner>
+            )}
             {stats.outOfPilot && (
               <NoticeBanner variant="info" className="col-span-12">
                 This site is outside the pilot categories, so no deals apply.
@@ -75,7 +80,11 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
               <KpiTile
                 label="Estimated ID-less uplift"
                 simulated
-                value={`+${site.estimatedUplift.low} to ${site.estimatedUplift.high}%`}
+                value={
+                  site.estimatedUplift.low === site.estimatedUplift.high
+                    ? `+${site.estimatedUplift.low}%`
+                    : `+${site.estimatedUplift.low} to ${site.estimatedUplift.high}%`
+                }
                 sub="for readers without an ID"
               />
             </div>

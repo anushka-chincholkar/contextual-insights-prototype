@@ -1,0 +1,76 @@
+import * as cheerio from "cheerio"
+import { Readability } from "@mozilla/readability"
+import { parseHTML } from "linkedom"
+
+/*
+ * Page extraction (Plan §6 extract.ts): title, description, language and headings with
+ * cheerio; the main text with Readability over linkedom, trimmed to PAGE_TEXT_WORD_LIMIT words.
+ * Page text is passed to the classifier and stored nowhere (PRD §8).
+ */
+export const THIN_WORDS = 150
+
+export type Extracted = {
+  title: string
+  description: string
+  /** Primary language subtag, lowercased ("en" for "en-GB"); "" when the page doesn't say. */
+  language: string
+  headings: string[]
+  text: string
+  wordCount: number
+  thin: boolean
+  links: { url: string; text: string }[]
+}
+
+const squash = (s: string) => s.replace(/\s+/g, " ").trim()
+
+function words(text: string, limit: number): { text: string; count: number } {
+  const all = squash(text).split(" ").filter(Boolean)
+  return { text: all.slice(0, limit).join(" "), count: all.length }
+}
+
+export function extract(html: string, pageUrl: string, wordLimit = 600): Extracted {
+  const $ = cheerio.load(html)
+  const title = squash($("meta[property='og:title']").attr("content") || $("title").first().text() || $("h1").first().text())
+  const description = squash($("meta[name='description']").attr("content") || $("meta[property='og:description']").attr("content") || "")
+  const language = ($("html").attr("lang") || "").trim().toLowerCase().split(/[-_]/)[0]
+  const headings = $("h1, h2, h3")
+    .map((_, el) => squash($(el).text()))
+    .get()
+    .filter((h) => h.length > 0 && h.length < 200)
+    .slice(0, 20)
+
+  const base = new URL(pageUrl)
+  const links: Extracted["links"] = []
+  const seen = new Set<string>()
+  $("a[href]").each((_, el) => {
+    const href = $(el).attr("href")
+    if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("javascript:")) return
+    try {
+      const url = new URL(href, base)
+      url.hash = ""
+      if (url.hostname.replace(/^www\./, "") !== base.hostname.replace(/^www\./, "")) return
+      const key = url.toString()
+      if (seen.has(key)) return
+      seen.add(key)
+      links.push({ url: key, text: squash($(el).text()).slice(0, 120) })
+    } catch {
+      // ignore malformed hrefs
+    }
+  })
+
+  let main = ""
+  try {
+    const { document } = parseHTML(html)
+    const article = new Readability(document as unknown as Document, { charThreshold: 200 }).parse()
+    main = article?.textContent ?? ""
+  } catch {
+    main = ""
+  }
+  if (squash(main).length < 200) {
+    $("script, style, noscript, nav, header, footer, aside, form").remove()
+    main = $("main").text() || $("article").text() || $("body").text()
+  }
+
+  const { text, count } = words(main, wordLimit)
+  return { title, description, language, headings, text, wordCount: count, thin: count < THIN_WORDS, links: links.slice(0, 500) }
+}

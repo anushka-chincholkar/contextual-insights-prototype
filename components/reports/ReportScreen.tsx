@@ -36,6 +36,8 @@ export function ReportScreen() {
   if (!domain) return <EmptyReport />
 
   const r = report.data
+  // P7 builds reports for real sites; until then only the examples have one.
+  if (report.isSuccess && r === null) return <NotYetReport domain={domain} />
   return (
     <>
       <TopBar title="Content value" aside={caption} domain={domain} />
@@ -85,6 +87,25 @@ export function ReportScreen() {
             )
           )}
         </CardGrid>
+      </PageContent>
+    </>
+  )
+}
+
+function NotYetReport({ domain }: { domain: string }) {
+  return (
+    <>
+      <TopBar title="Content value" aside={caption} domain={domain} />
+      <PageContent>
+        <Card className="flex flex-col items-center px-6 py-12 text-center">
+          <h2 className="text-title-section text-primary">The content value report for your own site is coming</h2>
+          <p className="mt-1 max-w-md text-body text-secondary">
+            This build reports on the example sites only. Your labelled pages are on the Overview tab.
+          </p>
+          <Button asChild className="mt-6">
+            <Link href={`/insights?site=${encodeURIComponent(domain)}`}>Back to the overview</Link>
+          </Button>
+        </Card>
       </PageContent>
     </>
   )
