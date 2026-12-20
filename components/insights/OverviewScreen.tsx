@@ -1,0 +1,109 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { TopBar } from "@/components/shell/TopBar"
+import { SubTabs } from "@/components/shell/SubTabs"
+import { PageContent, CardGrid } from "@/components/shell/PageContent"
+import { Button } from "@/components/ui/button"
+import { KpiTile } from "@/components/common/KpiTile"
+import { NoticeBanner } from "@/components/common/NoticeBanner"
+import { TopicsCard } from "@/components/insights/TopicsCard"
+import { DealsCard } from "@/components/insights/DealsCard"
+import { PagesTable } from "@/components/insights/PagesTable"
+import { PageDetailPanel } from "@/components/insights/PageDetailPanel"
+import { cn } from "@/lib/utils"
+import { labelledPages, overviewStats } from "@/lib/site-stats"
+import type { SiteRecord } from "@/lib/types"
+
+/*
+ * Screen 2: Site overview, Overview tab (Brief §7, PRD F1 to F3). With the side panel open the
+ * content narrows: KPIs two per row, topics full width, the deal card hidden.
+ */
+type Props = { site: SiteRecord; pageUrl: string | null; section: string | null }
+
+function hrefFor(domain: string, page: string | null, section: string | null) {
+  const q = new URLSearchParams({ site: domain })
+  if (section) q.set("section", section)
+  if (page) q.set("page", page)
+  return `/insights?${q.toString()}`
+}
+
+export function OverviewScreen({ site, pageUrl, section }: Props) {
+  const router = useRouter()
+  const stats = overviewStats(site)
+  const pages = labelledPages(site)
+  const selected = pageUrl ? pages.find((p) => p.url === pageUrl) ?? null : null
+  const open = selected !== null
+  const rowRefs = React.useRef(new Map<string, HTMLButtonElement>())
+
+  const select = (url: string) => router.replace(hrefFor(site.domain, url, section), { scroll: false })
+  const close = React.useCallback(() => {
+    const last = pageUrl
+    router.replace(hrefFor(site.domain, null, section), { scroll: false })
+    if (last) requestAnimationFrame(() => rowRefs.current.get(last)?.focus())
+  }, [router, site.domain, section, pageUrl])
+
+  return (
+    <>
+      <TopBar
+        title={site.domain}
+        aside={<SubTabs domain={site.domain} />}
+        actions={
+          <Button asChild variant="link" className="text-body-sm max-md:hidden">
+            <Link href="/insights?new=1">Analyse another site</Link>
+          </Button>
+        }
+      />
+      <div className="flex min-w-0 flex-1">
+        <PageContent className={cn("min-w-0", open && "lg:max-w-none")}>
+          <CardGrid>
+            {site.notice && (
+              <NoticeBanner variant="info" className="col-span-12">
+                {site.notice}
+              </NoticeBanner>
+            )}
+            {stats.outOfPilot && (
+              <NoticeBanner variant="info" className="col-span-12">
+                This site is outside the pilot categories, so no deals apply.
+              </NoticeBanner>
+            )}
+            <div className={cn("col-span-12 grid gap-4", open ? "grid-cols-2" : "grid-cols-2 lg:grid-cols-4")}>
+              <KpiTile label="Pages labelled" value={stats.total} sub={`${stats.full} fully analysed, ${stats.quick} quick`} />
+              <KpiTile label="High-confidence labels" value={`${stats.highConfidencePct}%`} sub="of fully analysed pages" />
+              <KpiTile
+                label="Deal categories"
+                value={stats.deals.length}
+                sub={stats.deals.length ? stats.deals.map((d) => d.deal.shortName).join(", ") : "None yet"}
+              />
+              <KpiTile
+                label="Estimated ID-less uplift"
+                simulated
+                value={
+                  site.estimatedUplift.low === site.estimatedUplift.high
+                    ? `+${site.estimatedUplift.low}%`
+                    : `+${site.estimatedUplift.low} to ${site.estimatedUplift.high}%`
+                }
+                sub="for readers without an ID"
+              />
+            </div>
+
+            <TopicsCard topics={stats.topics} className={open ? "col-span-12" : "lg:col-span-8"} />
+            {!open && <DealsCard deals={stats.deals} />}
+
+            <PagesTable
+              pages={pages}
+              selectedUrl={selected?.url ?? null}
+              section={section}
+              clearSectionHref={hrefFor(site.domain, selected?.url ?? null, null)}
+              onSelect={select}
+              rowRefs={rowRefs}
+            />
+          </CardGrid>
+        </PageContent>
+        {selected && <PageDetailPanel key={selected.url} site={site} page={selected} onClose={close} />}
+      </div>
+    </>
+  )
+}

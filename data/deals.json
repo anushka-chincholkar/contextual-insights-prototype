@@ -1,0 +1,44 @@
+[
+  {
+    "id": "UKD-HOME-01",
+    "name": "UK Home Renovation Intent",
+    "shortName": "Home Renovation",
+    "topics": ["Home Improvement", "Interior Decorating"],
+    "stages": ["comparing", "ready_to_buy"]
+  },
+  {
+    "id": "UKD-FIN-01",
+    "name": "UK Personal Finance Planners",
+    "shortName": "Finance Planners",
+    "topics": ["Mortgages", "Insurance", "Savings & Investing"],
+    "stages": ["comparing", "ready_to_buy"]
+  },
+  {
+    "id": "UKD-AUTO-01",
+    "name": "UK Car Shoppers",
+    "shortName": "Car Shoppers",
+    "topics": ["Car Buying", "Electric Vehicles"],
+    "stages": ["comparing", "ready_to_buy"]
+  },
+  {
+    "id": "UKD-FOOD-01",
+    "name": "UK Home Cooks",
+    "shortName": "Home Cooks",
+    "topics": ["Recipes", "Cooking Equipment"],
+    "stages": []
+  },
+  {
+    "id": "UKD-TRAVEL-01",
+    "name": "UK Trip Planners",
+    "shortName": "Trip Planners",
+    "topics": ["Travel Planning", "Destinations"],
+    "stages": ["comparing", "ready_to_buy"]
+  },
+  {
+    "id": "UKD-TECH-01",
+    "name": "UK Smart Home and Tech Buyers",
+    "shortName": "Smart Home",
+    "topics": ["Consumer Electronics", "Smart Home"],
+    "stages": ["comparing", "ready_to_buy"]
+  }
+]
