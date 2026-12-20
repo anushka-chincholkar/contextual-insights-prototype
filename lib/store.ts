@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { create } from "zustand"
 import { persist, createJSONStorage } from "zustand/middleware"
 import { pageFromLabel } from "@/lib/fixtures/site"
@@ -60,6 +61,8 @@ type State = {
 }
 
 type Actions = {
+  /** The site the reader is looking at; Reports follows it. */
+  selectSite: (domain: string) => void
   startCrawl: (crawl: Crawl) => void
   patchCrawl: (patch: Partial<Crawl>) => void
   patchCrawlPage: (url: string, patch: Partial<PageRecord>) => void
@@ -93,6 +96,7 @@ export const useStore = create<State & Actions>()(
             ? { crawl: { ...s.crawl, pages: s.crawl.pages.map((p) => (p.url === url ? { ...p, ...patch } : p)) } }
             : s
         ),
+      selectSite: (domain) => set((s) => (s.sites[domain] && s.currentSite !== domain ? { currentSite: domain } : s)),
       finishCrawl: (site) =>
         set((s) => ({
           sites: { ...s.sites, [site.domain]: site },
@@ -171,8 +175,14 @@ export const useStore = create<State & Actions>()(
 
 /** The site a screen should show: the one in the URL if known, else the current one. */
 export function useSite(domain: string | null): SiteRecord | null {
-  return useStore((s) => {
+  const site = useStore((s) => {
     const key = domain ?? s.currentSite
     return key ? (s.sites[key] ?? null) : null
   })
+  // Opening a stored site by its link makes it the current one, so Reports shows the same site.
+  const selectSite = useStore((s) => s.selectSite)
+  React.useEffect(() => {
+    if (site) selectSite(site.domain)
+  }, [site, selectSite])
+  return site
 }

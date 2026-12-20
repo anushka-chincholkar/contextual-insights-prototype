@@ -60,18 +60,4 @@ export const motoring: ExampleSite = {
     },
   ],
   estimatedUplift: { low: 7, high: 13 },
-  report: [
-    { section: "/electric-cars", topic: "Electric Vehicles", pageviews: 204_000, idlessShare: 0.5, controlRpm: 3.38, upliftPct: 14.2,
-      action: "Eligible for the UK Car Shoppers deal" },
-    { section: "/reviews", topic: "Car Buying", pageviews: 262_000, idlessShare: 0.53, controlRpm: 3.31, upliftPct: 6.1,
-      action: "Eligible for the UK Car Shoppers deal once fully labelled" },
-    { section: "/buying", topic: "Car Buying", pageviews: 118_000, idlessShare: 0.49, controlRpm: 3.44, upliftPct: 13.4,
-      action: "Eligible for the UK Car Shoppers deal" },
-    { section: "/maintenance", topic: "Car Maintenance", pageviews: 156_000, idlessShare: 0.57, controlRpm: 3.12, upliftPct: 3.9,
-      action: "Mostly researching-stage pages: add buying guides" },
-    { section: "/news", topic: "News & Politics", pageviews: 91_000, idlessShare: 0.61, controlRpm: 1.55, upliftPct: 1.2,
-      action: "Outside the pilot categories: no deals apply" },
-    { section: "/insurance", topic: "Insurance", pageviews: 47_000, idlessShare: 0.52, controlRpm: 3.9, upliftPct: 4.8,
-      action: "Eligible for the UK Personal Finance Planners deal once fully labelled" },
-  ],
 }

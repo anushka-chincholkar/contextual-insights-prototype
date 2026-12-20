@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { EXAMPLES } from "@/data/examples"
-import { buildReport } from "@/lib/fixtures/report"
+import { simulateReport } from "@/lib/simulate"
 import { runAdRequest } from "@/lib/fixtures/ad-request"
 import { siteFromExample } from "@/lib/fixtures/site"
 import { matchDeal } from "@/lib/deals"
@@ -15,7 +15,7 @@ describe.each(EXAMPLES.map((e) => [e.domain, e] as const))("example %s", (_domai
   })
 
   it("flags exactly three underpriced sections, the ones with the largest opportunity", () => {
-    const r = buildReport(example.domain, example.report)
+    const r = simulateReport(example.domain, [...example.full, ...example.quick])!
     expect(r.underpriced).toHaveLength(3)
     const minFlagged = Math.min(...r.underpriced.map((s) => s.opportunity))
     const maxOther = Math.max(...r.sections.filter((s) => !s.underpriced).map((s) => s.opportunity))

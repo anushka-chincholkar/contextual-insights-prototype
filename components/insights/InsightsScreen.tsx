@@ -25,6 +25,10 @@ export function InsightsScreen() {
   const crawl = useStore((s) => s.crawl)
   const crawling = crawl !== null && (crawl.phase === "finding" || crawl.phase === "labelling")
   const site = siteParam ? sites[siteParam] : undefined
+  const selectSite = useStore((s) => s.selectSite)
+  React.useEffect(() => {
+    if (site) selectSite(site.domain)
+  }, [site, selectSite])
 
   const redirectTo =
     siteParam && !site
