@@ -1,4 +1,4 @@
-import { getLabel, putLabel } from "@/lib/server/cache"
+import { getLabel, isCurrentLabel, LABEL_VERSION, putLabel } from "@/lib/server/cache"
 import { env as readEnv, type Env } from "@/lib/server/env"
 import { extract } from "@/lib/server/extract"
 import { fetchPage, type FetchResult } from "@/lib/server/fetch-page"
@@ -45,7 +45,9 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
 
   const cached = await getLabel(url)
   mark("cache read")
-  if (cached?.label_type === "full") return { status: "ok", label: cached, cached: true }
+  if (cached?.label_type === "full" && isCurrentLabel(cached)) return { status: "ok", label: cached, cached: true }
+  // A full label from older labelling rules is redone, but it beats a quick label when we can't.
+  const stale = cached?.label_type === "full" ? cached : null
 
   if (!settings.groqApiKey) return { status: "failed", message: "Page analysis isn't set up on this server yet." }
 
@@ -55,6 +57,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
     if (page.kind === "unsafe") return { status: "failed", message: page.detail }
     // A missing page gets no label: there's nothing to place ads beside.
     if (page.kind === "not_found") return { status: "failed", message: "That page doesn't exist. Check the address and try again." }
+    if (stale) return { status: "ok", label: stale, cached: true }
     const label = quickLabel(url)
     await putLabel(label)
     return { status: "unreadable", label, reason: READ_FAILURE[page.kind] ?? "We couldn't read the page" }
@@ -67,6 +70,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
   mark(claim.ok ? "slot claimed" : "no slot")
   if (!claim.ok) {
     if ("budget" in claim) {
+      if (stale) return { status: "ok", label: stale, cached: true }
       const label = fallback()
       await putLabel(label)
       return { status: "budget", label }
@@ -99,6 +103,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
         confidence: Math.round(confidence * 100) / 100,
         language: content.language || "en",
         created_at: now(),
+        label_version: LABEL_VERSION,
         ...(content.thin ? { note: "Thin page: little text to read, so confidence is low" } : {}),
       }
       await putLabel(label)
@@ -114,6 +119,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
         await switchToFallback(settings.groqFallbackModel, now())
         return { status: "wait", retryAfterMs: 1000 }
       }
+      if (stale) return { status: "ok", label: stale, cached: true }
       return { status: "budget", label: fallback() }
     case "timeout":
       return { status: "retry" }

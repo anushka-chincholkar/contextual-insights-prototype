@@ -9,6 +9,23 @@ import type { Label } from "@/lib/types"
  * A full label is never replaced by a quick one. Full labels are also kept in this
  * instance's memory, the context-store stand-in that /api/ad-request reads first (D7).
  */
+/*
+ * Bump LABEL_VERSION whenever the classifier prompt (groq.ts) or the text sent to it
+ * (extract.ts) changes in a way that changes labels. Full labels made under an older
+ * version are stale: classify makes a new one, and keeps serving the old one only when it
+ * can't (page unreadable, daily allowance used up).
+ *   1: P2 prompt.
+ *   2: intent rules decide by what the page is for, with worked examples; block-level
+ *      text spacing in extraction (2026-12-20).
+ */
+export const LABEL_VERSION = 2
+
+/** Example labels and quick labels never go stale; a full label is current at this version. */
+export function isCurrentLabel(label: Label): boolean {
+  if (label.label_type === "quick" || exampleLabel(label.url)) return true
+  return (label.label_version ?? 1) === LABEL_VERSION
+}
+
 export function labelKey(url: string): string {
   // Blobs decodes %-escapes in keys, so the path is base64url-encoded to round-trip intact.
   return `${domainOf(url)}/${Buffer.from(pathOf(url)).toString("base64url")}`

@@ -40,3 +40,16 @@ describe("extract", () => {
     expect(e.text).toBe("")
   })
 })
+
+describe("block spacing", () => {
+  it("keeps words in neighbouring blocks apart", () => {
+    const html = `<html lang="en"><body><main><span>Automotive Insight</span><h1>Solid-State</h1><h2>Negotiate the Cost First</h2><p>Treat the price like a cash purchase.</p><p>Line one<br>Line two</p><ul><li>Alpha</li><li>Beta</li></ul></main></body></html>`
+    const { text } = extract(html, "https://x.example/a")
+    expect(text).toContain("Cost First Treat the price")
+    expect(text).toContain("Line one Line two")
+    expect(text).toContain("Alpha Beta")
+    expect(text).toContain("Insight Solid-State")
+    expect(text).not.toMatch(/FirstTreat|oneLine|AlphaBeta/)
+  })
+})
+

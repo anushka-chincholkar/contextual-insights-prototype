@@ -51,10 +51,18 @@ primary_topic: the single best topic from this list, exactly as written:
 ${TOPICS.map((t) => `- ${t}`).join("\n")}
 secondary_topics: up to 2 other topics from the same list that also apply, or [].
 keywords: 5 to 10 short lowercase phrases a buyer would target (products, subjects), from the page itself.
-intent_stage: the reader's buying stage.
-- researching: learning about a subject, how-to, ideas, explainers.
-- comparing: weighing options, "best X", "X vs Y", reviews, buying guides.
-- ready_to_buy: prices, costs, deals, where or how to buy, quotes, calculators for a purchase.
+intent_stage: the buying stage of someone reading this page.
+- ready_to_buy: the page is about paying for or getting a purchase: prices, costs, finance, loans, leasing, negotiating with a seller or dealer, deals and discounts, quotes, where to buy, booking.
+- comparing: the page helps the reader decide what to buy: "best X" lists, "X vs Y" between products or options to buy, "which should you buy", rankings, buying guides, and reviews of a single product or model (a review helps the reader decide whether to buy it).
+- researching: no purchase in view: news, explainers, trends, opinion, background, how-to for a task.
+A page that helps a reader decide what to buy or how to pay for it is never researching, even if it calls itself a guide or explainer. Examples:
+- "How to haggle on a new sofa" → ready_to_buy
+- "Remortgaging: how to get the best rate from your lender" → ready_to_buy
+- "Kitchen renovation costs in 2026" → ready_to_buy
+- "Dyson V15 review: worth the money?" → comparing
+- "Fixed vs tracker mortgage: which is right for you?" → comparing
+- "How to bleed a radiator" → researching
+- "Why house prices are falling" → researching
 sentiment: the page's overall tone.
 suitability:
 - safe: fine for most advertisers.
