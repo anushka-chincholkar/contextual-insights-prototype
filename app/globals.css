@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Design tokens: "Design language and UI mockup instructions", section 4.
+ * Values are the brief's, with the contrast fixes from Plan.md D1:
+ *   --warning darkened from #9A6700 to #8A5C00 (4.45:1 -> 5.3:1 on its tint)
+ *   --border-input added for input borders (3.2:1 on white)
+ *   text on --action-tint uses --action-hover, never --action
+ * Components use the Tailwind names below (bg-surface, text-secondary ...), never raw hex.
+ */
+:root {
+  --bg-page: #F5F6F8;
+  --bg-surface: #FFFFFF;
+  --bg-sunken: #F8F9FA;
+  --bg-sidebar: #F1F2F4;
+  --bg-nav-active: #E3E6EA;
+  --border: #E3E6EA;
+  --border-strong: #C9CED6;
+  --border-input: #8792A2;
+  --text-primary: #1F2933;
+  --text-secondary: #4B5563;
+  --text-muted: #5F6B7A;
+  --brand: #E5483C;
+  --action: #1F6FEB;
+  --action-hover: #1858C4;
+  --action-tint: #EAF2FE;
+  --success: #1A7F37;
+  --success-tint: #E7F5EC;
+  --warning: #8A5C00;
+  --warning-tint: #FFF4DB;
+  --danger: #B42318;
+  --danger-tint: #FDECEA;
+  --viz-contextual: #1F6FEB;
+  --viz-control: #8792A2;
+  --viz-identified: #0B3D91;
+  --viz-underpriced: #C27C0E;
+  --viz-grid: #EEF0F3;
+}
+
+@theme inline {
+  /* Colour */
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-sunken: var(--bg-sunken);
+  --color-sidebar: var(--bg-sidebar);
+  --color-nav-active: var(--bg-nav-active);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-input: var(--border-input);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-brand: var(--brand);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-tint: var(--action-tint);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-viz-contextual: var(--viz-contextual);
+  --color-viz-control: var(--viz-control);
+  --color-viz-identified: var(--viz-identified);
+  --color-viz-underpriced: var(--viz-underpriced);
+  --color-viz-grid: var(--viz-grid);
+
+  /* Type families (next/font variables set on <html>) */
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  /* Type scale */
+  --text-kpi: 28px;
+  --text-kpi--line-height: 36px;
+  --text-kpi--font-weight: 600;
+  --text-title-page: 20px;
+  --text-title-page--line-height: 28px;
+  --text-title-page--font-weight: 600;
+  --text-title-section: 16px;
+  --text-title-section--line-height: 24px;
+  --text-title-section--font-weight: 600;
+  --text-title-card: 14px;
+  --text-title-card--line-height: 20px;
+  --text-title-card--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+  --text-mono: 12px;
+  --text-mono--line-height: 18px;
+
+  /* Radius and elevation */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-pop: 0 8px 24px rgba(16, 24, 40, 0.12);
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  body {
+    @apply bg-page text-body text-primary;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Brief §6: 2px action focus ring with 2px offset on every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 2px;
+  }
+}
+
+/* Brief §4: with reduced motion on, skip animation and show the final state at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

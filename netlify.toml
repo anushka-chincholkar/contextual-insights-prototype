@@ -1,0 +1,9 @@
+# Netlify applies its Next.js runtime (OpenNext adapter) automatically; no plugin entry needed.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next.js 16 needs Node 20.9 or later; Node 20 reached end of life in April 2026, so build on 22.
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
