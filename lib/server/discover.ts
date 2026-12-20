@@ -42,8 +42,9 @@ export async function discoverSite(rawUrl: string, visitor: string, deps: Discov
   if (exampleFor(domain)) return { ok: true, response: { cached: false, isExample: true, domain } }
 
   const cachedResponse = async (record: SiteDiscovery): Promise<DiscoverOutcome> => {
-    // Labels from older labelling rules are left out, so the browser queues those pages again.
-    const labels = (await listSiteLabels(domain, deps.labels)).filter(isCurrentLabel)
+    // Only current full labels come back: pages with older ones are queued again, and quick
+    // labels are made afresh by the browser, so they always follow the newest rules.
+    const labels = (await listSiteLabels(domain, deps.labels)).filter((l) => l.label_type === "full" && isCurrentLabel(l))
     return { ok: true, response: { ...record, cached: true, isExample: false, labels } }
   }
 

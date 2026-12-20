@@ -102,3 +102,21 @@ describe("selectPages", () => {
     expect(s.visible.find((p) => p.path === "/reviews/d")?.title).toBe("Honda Civic Hybrid review")
   })
 })
+
+describe("link text as titles", () => {
+  it("keeps link text that names the page and drops calls to action and ratings", () => {
+    const s = selectPages(
+      [
+        { url: u("/reviews/honda-civic-hybrid"), title: "9.2/10" },
+        { url: u("/reviews/honda-civic-hybrid"), title: "Honda Civic Hybrid review" },
+        { url: u("/reviews/porsche-911-carrera-gts"), title: "Read Full Review →" },
+        { url: u("/reviews/bmw-m3"), title: "More" },
+      ],
+      u("/")
+    )
+    const title = (path: string) => s.visible.find((p) => p.path === path)?.title
+    expect(title("/reviews/honda-civic-hybrid")).toBe("Honda Civic Hybrid review")
+    expect(title("/reviews/porsche-911-carrera-gts")).toBe("Porsche 911 carrera gts")
+    expect(title("/reviews/bmw-m3")).toBe("Bmw m3")
+  })
+})

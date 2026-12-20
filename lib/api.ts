@@ -16,8 +16,8 @@ const latency = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export type Budget = BudgetResponse
 
 /** GET /api/budget: today's allowance for this visitor and the shared LLM cap. */
-export async function getBudget(): Promise<Budget> {
-  const res = await fetch("/api/budget", { cache: "no-store" })
+export async function getBudget(site?: string): Promise<Budget> {
+  const res = await fetch(site ? `/api/budget?site=${encodeURIComponent(site)}` : "/api/budget", { cache: "no-store" })
   if (!res.ok) throw new ApiRequestError("budget", "Couldn't read today's allowance.")
   return (await res.json()) as Budget
 }

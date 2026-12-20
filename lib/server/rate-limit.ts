@@ -57,6 +57,20 @@ export async function claimSlot(limits: Limits, now: number, store: KV = kv("bud
   return { ok: true }
 }
 
+/*
+ * Upgrades on request (Plan D13): "Label this page" and live-request upgrades may make
+ * LIVE_UPGRADES_PER_SITE model calls per site per day, on top of the shared daily cap.
+ */
+export const upgradeKey = (domain: string, now: number) => `upgrades-${new Date(now).toISOString().slice(0, 10)}-${domain}`
+
+export async function upgradesUsed(domain: string, now: number, store: KV = kv("budget")): Promise<number> {
+  return (await store.get<{ count: number }>(upgradeKey(domain, now)))?.data.count ?? 0
+}
+
+export async function countUpgrade(domain: string, now: number, delta: 1 | -1, store: KV = kv("budget")) {
+  await update(store, upgradeKey(domain, now), { count: 0 }, (v) => ({ count: Math.max(0, v.count + delta) }))
+}
+
 /** Feed the token gate with what a call used; honour Groq's own remaining-token header too. */
 export async function recordUsage(
   tokens: number,

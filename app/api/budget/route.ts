@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 import { env } from "@/lib/server/env"
-import { usedToday } from "@/lib/server/rate-limit"
+import { upgradesUsed, usedToday } from "@/lib/server/rate-limit"
 import { sitesAddedToday, visitorIp, visitorKey } from "@/lib/server/visitors"
 import type { BudgetResponse } from "@/lib/types"
 
@@ -11,10 +11,16 @@ export async function GET(request: Request) {
   const now = Date.now()
   try {
     const visitor = visitorKey(visitorIp(request.headers), now, settings.visitorSalt)
-    const [llmUsed, sitesAdded] = await Promise.all([usedToday(now), sitesAddedToday(visitor)])
+    const site = new URL(request.url).searchParams.get("site")?.toLowerCase().replace(/^www\./, "").slice(0, 253)
+    const [llmUsed, sitesAdded, upgrades] = await Promise.all([
+      usedToday(now),
+      sitesAddedToday(visitor),
+      site ? upgradesUsed(site, now) : Promise.resolve(0),
+    ])
     return Response.json({
       llmRemaining: Math.max(0, settings.dailyCap - llmUsed),
       sitesRemaining: Math.max(0, settings.maxNewSitesPerVisitor - sitesAdded),
+      ...(site ? { upgradesRemaining: Math.max(0, settings.liveUpgradesPerSite - upgrades) } : {}),
     } satisfies BudgetResponse)
   } catch (error) {
     console.error("[budget] unhandled", error)

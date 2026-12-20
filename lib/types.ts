@@ -161,7 +161,8 @@ export type ClassifyResponse =
   | { status: "retry" }
   | { status: "unreadable"; label: Label; reason: string }
   | { status: "failed"; message: string }
-  | { status: "budget"; label: Label }
+  /** scope "site": this site's upgrades for today are used up (D13); otherwise the daily cap. */
+  | { status: "budget"; label: Label; scope?: "daily" | "site" }
 
 /** Error body for 4xx and 5xx responses; message is shown to the reader as is (Plan §7). */
 export type ApiError = { error: { code: string; message: string } }
@@ -190,5 +191,10 @@ export type DiscoverResponse =
   | ({ cached: boolean; isExample: false; labels?: Label[] } & SiteDiscovery)
   | { cached: false; isExample: true; domain: string }
 
-export type BudgetResponse = { llmRemaining: number; sitesRemaining: number }
+export type BudgetResponse = {
+  llmRemaining: number
+  sitesRemaining: number
+  /** With ?site=: full analyses on request ("Label this page", live upgrades) left today (D13). */
+  upgradesRemaining?: number
+}
 

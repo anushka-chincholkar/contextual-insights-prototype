@@ -5,6 +5,8 @@ import Link from "next/link"
 import { ArrowUpRight, ChevronRight, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AddedFields, JsonDiff } from "@/components/common/JsonDiff"
+import { Crossfade } from "@/components/common/Crossfade"
+import { LabelThisPage, WhatChanged } from "@/components/insights/LabelThisPage"
 import {
   ConfidenceMeter,
   DealPill,
@@ -88,48 +90,56 @@ export function PageDetailPanel({ site, page, onClose }: Props) {
         </h2>
         <p className="mt-0.5 truncate font-mono text-mono text-secondary">{page.path}</p>
 
-        <div className="mt-3 flex items-center gap-3">
-          <LabelBadge type={label.label_type} />
-          <ConfidenceMeter value={label.confidence} />
-          {!site.isExample && (
-            <Button asChild variant="link" className="ml-auto text-body-sm">
-              <a href={page.url} target="_blank" rel="noreferrer">
-                Open page <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
-            </Button>
-          )}
-        </div>
-        {quick && <p className="mt-2 text-body-sm text-secondary">Quick label: full analysis pending</p>}
-
-        <dl className="mt-3">
-          <Row label="Topic">
-            <TopicChip topic={label.primary_topic} />
-          </Row>
-          <Row label="Keywords">
-            <div className="flex flex-wrap gap-1.5">
-              {label.keywords.map((k) => (
-                <KeywordChip key={k}>{k}</KeywordChip>
-              ))}
-            </div>
-          </Row>
-          <Row label="Intent stage">
-            <IntentChip intent={label.intent_stage} />
-          </Row>
-          <Row label="Suitability">
-            <SuitabilityChip suitability={label.suitability} />
-          </Row>
-          <Row label="Curated deal">
-            {deal.matched ? (
-              <div className="flex flex-col items-start gap-1.5">
-                <DealPill name={deal.deal.name} />
-                <p className="text-body-sm text-secondary">{deal.reason}</p>
-              </div>
-            ) : (
-              <p className="pt-1 text-body-sm text-secondary">{deal.reason}</p>
+        <Crossfade swapKey={label.label_type}>
+          <div className="mt-3 flex items-center gap-3">
+            <LabelBadge type={label.label_type} />
+            <ConfidenceMeter value={label.confidence} />
+            {!site.isExample && (
+              <Button asChild variant="link" className="ml-auto text-body-sm">
+                <a href={page.url} target="_blank" rel="noreferrer">
+                  Open page <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </Button>
             )}
-          </Row>
-        </dl>
+          </div>
+          {quick &&
+            (site.isExample ? (
+              <p className="mt-2 text-body-sm text-secondary">Quick label: full analysis pending</p>
+            ) : (
+              <LabelThisPage domain={site.domain} url={page.url} />
+            ))}
+          <WhatChanged url={page.url} />
+
+          <dl className="mt-3">
+            <Row label="Topic">
+              <TopicChip topic={label.primary_topic} />
+            </Row>
+            <Row label="Keywords">
+              <div className="flex flex-wrap gap-1.5">
+                {label.keywords.map((k) => (
+                  <KeywordChip key={k}>{k}</KeywordChip>
+                ))}
+              </div>
+            </Row>
+            <Row label="Intent stage">
+              <IntentChip intent={label.intent_stage} />
+            </Row>
+            <Row label="Suitability">
+              <SuitabilityChip suitability={label.suitability} />
+            </Row>
+            <Row label="Curated deal">
+              {deal.matched ? (
+                <div className="flex flex-col items-start gap-1.5">
+                  <DealPill name={deal.deal.name} />
+                  <p className="text-body-sm text-secondary">{deal.reason}</p>
+                </div>
+              ) : (
+                <p className="pt-1 text-body-sm text-secondary">{deal.reason}</p>
+              )}
+            </Row>
+          </dl>
+        </Crossfade>
 
         <div className="mt-3 border-t border-border pt-4">
           <h3 className="text-title-card text-primary">Added to the bid request</h3>

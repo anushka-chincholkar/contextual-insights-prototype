@@ -5,6 +5,7 @@ import { classifyPage, type ClassifyDeps } from "@/lib/server/classify"
 import type { Env } from "@/lib/server/env"
 import type { GroqResult } from "@/lib/server/groq"
 import { resetMemoryStores } from "@/lib/server/kv"
+import { upgradesUsed } from "@/lib/server/rate-limit"
 
 const article = readFileSync(new URL("./fixtures/article.html", import.meta.url), "utf8")
 const URL_ = "https://www.hammer.example/kitchens/best-induction-hobs-2026?utm_source=news"
@@ -20,6 +21,7 @@ const env: Env = {
   maxPagesPerSite: 5,
   visiblePages: 15,
   maxNewSitesPerVisitor: 3,
+  liveUpgradesPerSite: 5,
   visitorSalt: "test-salt",
 }
 const output = {
@@ -171,5 +173,36 @@ describe("stale labels (older LABEL_VERSION)", () => {
     await putLabel(old)
     const { deps: d } = deps([], { env: { ...env, dailyCap: 0 } })
     expect(await classifyPage(URL_, d)).toMatchObject({ status: "ok", cached: true, label: { intent_stage: "researching" } })
+  })
+})
+
+describe("upgrades on request (D13)", () => {
+  const SITE = "hammer.example"
+  const pages = Array.from({ length: 7 }, (_, i) => `https://www.hammer.example/kitchens/page-${i}`)
+
+  it("allows LIVE_UPGRADES_PER_SITE model calls per site per day, then keeps the quick label", async () => {
+    const { deps: d, calls } = deps([])
+    for (const url of pages.slice(0, 5)) {
+      clock += 10_000 // past the spacing
+      expect((await classifyPage(url, { ...d, upgradeFor: SITE })).status).toBe("ok")
+    }
+    clock += 10_000
+    const sixth = await classifyPage(pages[5], { ...d, upgradeFor: SITE })
+    expect(sixth).toMatchObject({ status: "budget", scope: "site", label: { label_type: "quick" } })
+    expect(calls).toHaveBeenCalledTimes(5)
+    expect(await upgradesUsed(SITE, clock)).toBe(5)
+
+    // Cache hits are free, pre-crawl doesn't draw on it, and other sites have their own.
+    expect(await classifyPage(pages[0], { ...d, upgradeFor: SITE })).toMatchObject({ status: "ok", cached: true })
+    clock += 10_000
+    expect((await classifyPage(pages[6], d)).status).toBe("ok")
+    clock += 10_000
+    expect((await classifyPage("https://other.example/kitchens/a", { ...d, upgradeFor: "other.example" })).status).toBe("ok")
+  })
+
+  it("gives the upgrade back when the model call fails", async () => {
+    const { deps: d } = deps([{ kind: "error", detail: "boom" }])
+    expect((await classifyPage(pages[0], { ...d, upgradeFor: SITE })).status).toBe("failed")
+    expect(await upgradesUsed(SITE, clock)).toBe(0)
   })
 })
