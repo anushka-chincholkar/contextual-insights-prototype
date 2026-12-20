@@ -71,7 +71,7 @@ export function PageDetailPanel({ site, page, onClose }: Props) {
   return (
     <aside
       aria-labelledby="page-panel-title"
-      className="z-20 w-full shrink-0 overflow-y-auto border-l border-border bg-surface shadow-pop max-lg:fixed max-lg:top-14 max-lg:right-0 max-lg:bottom-0 max-lg:max-w-[500px] lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:w-[500px]"
+      className="z-20 w-full shrink-0 overflow-y-auto border-l border-border bg-surface shadow-pop max-xl:fixed max-xl:top-14 max-xl:right-0 max-xl:bottom-0 max-xl:max-w-[500px] xl:sticky xl:top-14 xl:h-[calc(100vh-3.5rem)] xl:w-[500px]"
     >
       <div className="p-5">
         <div className="flex items-center justify-between">
@@ -110,6 +110,17 @@ export function PageDetailPanel({ site, page, onClose }: Props) {
               <LabelThisPage domain={site.domain} url={page.url} />
             ))}
           <WhatChanged url={page.url} />
+          {page.state === "unreadable" && (
+            <p className="mt-2 text-body-sm text-secondary">
+              We couldn’t read this page, so it has a quick label from its address. In practice, sites allow our crawler.
+            </p>
+          )}
+          {/* The deal row already says so when "English only" is the reason that applies. */}
+          {label.language !== "en" && !deal.reason.includes("English") && (
+            <p className="mt-2 text-body-sm text-secondary">
+              This page isn’t in English. The pilot covers English pages only, so it can’t join a deal.
+            </p>
+          )}
 
           <dl className="mt-3">
             <Row label="Topic">
@@ -141,20 +152,22 @@ export function PageDetailPanel({ site, page, onClose }: Props) {
           </dl>
         </Crossfade>
 
-        <div className="mt-3 border-t border-border pt-4">
-          <h3 className="text-title-card text-primary">Added to the bid request</h3>
-          <div className="mt-2">
-            {showFull ? <JsonDiff before={before} after={after} addedPaths={addedPaths} /> : <AddedFields after={after} addedPaths={addedPaths} />}
+        {!restricted && (
+          <div className="mt-3 border-t border-border pt-4">
+            <h3 className="text-title-card text-primary">Added to the bid request</h3>
+            <div className="mt-2">
+              {showFull ? <JsonDiff before={before} after={after} addedPaths={addedPaths} /> : <AddedFields after={after} addedPaths={addedPaths} />}
+            </div>
+            <Button variant="link" className="mt-2 text-body-sm" aria-expanded={showFull} onClick={() => setShowFull((v) => !v)}>
+              {showFull ? "Hide full bid request" : "Show full bid request"}
+              <ChevronRight aria-hidden="true" className={showFull ? "size-3.5 -rotate-90" : "size-3.5"} />
+            </Button>
           </div>
-          <Button variant="link" className="mt-2 text-body-sm" aria-expanded={showFull} onClick={() => setShowFull((v) => !v)}>
-            {showFull ? "Hide full bid request" : "Show full bid request"}
-            <ChevronRight aria-hidden="true" className={showFull ? "size-3.5 -rotate-90" : "size-3.5"} />
-          </Button>
-        </div>
+        )}
 
         <div className="mt-5 flex justify-end">
           {restricted ? (
-            <p className="text-body-sm text-secondary">No ads are shown on restricted pages.</p>
+            <p className="text-body-sm text-secondary">No ads are shown on restricted pages, so buyers never see this page.</p>
           ) : (
             <Button asChild>
               <Link href={liveHref}>Send a live request for this page</Link>

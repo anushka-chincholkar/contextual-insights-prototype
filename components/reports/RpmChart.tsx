@@ -64,7 +64,7 @@ export function RpmChart({ sections }: { sections: ReportSection[] }) {
               aria-pressed={mode === t.id}
               onClick={() => setMode(t.id)}
               className={cn(
-                "h-7 rounded-sm px-2.5 text-body-sm font-medium transition-colors",
+                "relative h-7 rounded-sm px-2.5 text-body-sm font-medium transition-colors after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-['']",
                 mode === t.id ? "bg-surface text-primary shadow-card" : "text-secondary hover:text-primary"
               )}
             >
@@ -113,7 +113,7 @@ export function RpmChart({ sections }: { sections: ReportSection[] }) {
 
       <div aria-hidden="true" className="mt-2" style={{ height: sections.length * ROW_HEIGHT + 24 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={sections} layout="vertical" barGap={2} barCategoryGap={10} margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
+          <BarChart accessibilityLayer={false} data={sections} layout="vertical" barGap={2} barCategoryGap={10} margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
             <CartesianGrid horizontal={false} stroke="var(--viz-grid)" />
             <XAxis
               type="number"

@@ -42,7 +42,7 @@ export function TopicsCard({ topics, className }: { topics: { topic: string; cou
       </ul>
       <div aria-hidden="true" className="mt-3" style={{ height: data.length * ROW_HEIGHT + 8 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 0, right: 32, bottom: 0, left: 0 }}>
+          <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 0, right: 32, bottom: 0, left: 0 }}>
             <XAxis type="number" hide domain={[0, "dataMax"]} />
             <YAxis
               type="category"

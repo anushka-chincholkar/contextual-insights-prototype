@@ -20,7 +20,8 @@ const buttonVariants = cva(
           "h-9 rounded-md bg-action px-4 text-body font-semibold text-white hover:bg-action-hover",
         secondary:
           "h-9 rounded-md border border-border-strong bg-surface px-4 text-body font-medium text-primary hover:border-border-input hover:bg-sunken",
-        link: "h-auto rounded-sm p-0 text-body font-medium text-action underline-offset-4 hover:underline",
+        // The invisible ::after strip makes the click target 32px tall without changing the layout (Brief §9).
+        link: "relative h-auto rounded-sm p-0 text-body font-medium text-action underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:underline",
       },
     },
     defaultVariants: {
