@@ -26,6 +26,8 @@ export function signedPct(value: number, digits = 1): string {
 export function duration(ms: number): string {
   if (ms >= 1000) return `${(ms / 1000).toFixed(1)} s`
   if (ms >= 10) return `${Math.round(ms)} ms`
+  // Measured in-memory steps can take a few hundredths of a millisecond.
+  if (ms < 1) return `${ms.toFixed(2)} ms`
   return `${ms.toFixed(1)} ms`
 }
 

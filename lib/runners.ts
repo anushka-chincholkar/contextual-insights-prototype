@@ -121,9 +121,52 @@ function scheduleUpgrade(domain: string, url: string, delay: number) {
 
 /** Finish or reschedule upgrades that were pending when the page reloaded. */
 export function resumeUpgrades() {
-  for (const u of Object.values(useStore.getState().upgrades)) {
+  const { upgrades, sites } = useStore.getState()
+  for (const u of Object.values(upgrades)) {
     if (u.status !== "pending") continue
-    scheduleUpgrade(u.domain, u.url, u.queuedAt + EXAMPLE_TIMING.upgradeMs - Date.now())
+    if (sites[u.domain]?.isExample) scheduleUpgrade(u.domain, u.url, u.queuedAt + EXAMPLE_TIMING.upgradeMs - Date.now())
+    else void runLiveUpgrade(u.domain, u.url)
+  }
+}
+
+/*
+ * A live request missed on a real site (PRD F6, Plan §3.1 step 5): the page goes on the shared
+ * queue as an upgrade (it draws on the site's allowance, D13). When the full label lands the
+ * site's row updates and the next request is a cache hit.
+ */
+const BUSY = "Queued; full analysis is busy right now"
+const running = new Set<string>()
+
+export function queueLiveUpgrade(domain: string, url: string) {
+  const current = useStore.getState().upgrades[url]
+  if (current?.status === "pending" || current?.status === "done") return false
+  useStore.getState().queueUpgrade(domain, url)
+  void runLiveUpgrade(domain, url)
+  return true
+}
+
+async function runLiveUpgrade(domain: string, url: string) {
+  if (running.has(url)) return
+  running.add(url)
+  try {
+    const outcome = await enqueue(() => classifyUntilSettled(url, domain, "upgrade"))
+    const store = useStore.getState()
+    switch (outcome.kind) {
+      case "full":
+        store.completeUpgrade(domain, url, outcome.label)
+        announce("Full label ready. The next request gets it from the cache.")
+        return
+      case "quick":
+        store.blockUpgrade(url, outcome.why === "budget" ? BUSY : `${outcome.reason ?? "We couldn't read the page"}, so it keeps its quick label`)
+        return
+      case "failed":
+        store.blockUpgrade(url, `${outcome.message} It keeps its quick label.`)
+        return
+      case "cancelled":
+        return
+    }
+  } finally {
+    running.delete(url)
   }
 }
 

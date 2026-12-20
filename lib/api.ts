@@ -1,9 +1,9 @@
 "use client"
 
 import { exampleFor } from "@/data/examples"
-import { runAdRequest, type AdRequestOutcome } from "@/lib/fixtures/ad-request"
+import { checkAddress, runAdRequest, type AdRequestOutcome } from "@/lib/fixtures/ad-request"
 import { buildReport } from "@/lib/fixtures/report"
-import type { ApiError, BudgetResponse, ClassifyResponse, DiscoverResponse, Label, Report, SiteRecord } from "@/lib/types"
+import type { ApiError, BudgetResponse, ClassifyResponse, DiscoverResponse, Label, Report, SiteRecord, TraceResult } from "@/lib/types"
 
 /*
  * The one place the UI gets data from (Plan §1). In P1 every function returns fixtures, in the
@@ -29,10 +29,20 @@ export async function getReport(domain: string): Promise<Report | null> {
   return example ? buildReport(domain, example.report) : null
 }
 
-/** POST /api/ad-request (P6). */
-export async function sendAdRequest(site: SiteRecord, url: string): Promise<AdRequestOutcome> {
-  await latency(150)
-  return runAdRequest(site, url)
+/**
+ * POST /api/ad-request: one traced ad request. Example sites run the same trace in the browser
+ * (Plan D14). The page's known title, if any, sharpens the quick label on a miss.
+ */
+export async function sendAdRequest(site: SiteRecord, url: string, title?: string): Promise<AdRequestOutcome> {
+  if (site.isExample) return runAdRequest(site, url)
+  const invalid = checkAddress(site, url)
+  if (invalid) return { ok: false, message: invalid }
+  try {
+    const result = await post<TraceResult>("/api/ad-request", { site: site.domain, url, ...(title ? { title } : {}) })
+    return { ok: true, result }
+  } catch (error) {
+    return { ok: false, message: error instanceof ApiRequestError ? error.message : "The ad request didn't go through. Try again." }
+  }
 }
 
 /** Thrown for 4xx and 5xx responses; the message is written for the reader. */

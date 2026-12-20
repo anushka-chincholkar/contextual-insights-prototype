@@ -20,7 +20,7 @@ import { BudgetCard, LabelUpgradeCard, PriceCard, RecentRequestsCard } from "@/c
 import { announce } from "@/lib/announce"
 import { sendAdRequest } from "@/lib/api"
 import { duration } from "@/lib/format"
-import { queueExampleUpgrade } from "@/lib/runners"
+import { queueExampleUpgrade, queueLiveUpgrade } from "@/lib/runners"
 import { useSite, useStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import type { Label, SiteRecord, TraceResult } from "@/lib/types"
@@ -78,7 +78,9 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
     async (input: string) => {
       setValue(input)
       setSending(true)
-      const outcome = await sendAdRequest(site, input)
+      // A known title (from discovery or the page's label) sharpens the quick label on a miss.
+      const known = site.pages.find((p) => p.url === input) ?? site.unseenPool.find((p) => p.url === input)
+      const outcome = await sendAdRequest(site, input, known?.title)
       setSending(false)
       if (!outcome.ok) {
         setError(outcome.message)
@@ -89,9 +91,15 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
       setResult(outcome.result)
       setRevealed(0)
       addRecent(outcome.result)
-      if (outcome.result.cache === "miss" && outcome.pool) {
-        queueExampleUpgrade(site.domain, outcome.result.url)
-        toast("Page queued for full analysis")
+      if (outcome.result.cache === "miss") {
+        let queued = false
+        if (outcome.pool?.full) {
+          queueExampleUpgrade(site.domain, outcome.result.url)
+          queued = true
+        } else if (!site.isExample) {
+          queued = queueLiveUpgrade(site.domain, outcome.result.url)
+        }
+        if (queued) toast("Page queued for full analysis")
       }
       announce(
         `Request finished in ${duration(outcome.result.contextMs)}: ${outcome.result.cache === "hit" ? "cache hit" : "new page, quick label"}`
@@ -125,6 +133,7 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
 
   // Step 8 and the upgrade card follow the queued page's full analysis.
   const upgrade = result?.cache === "miss" ? upgrades[result.url] : undefined
+  const blocked = upgrade?.status === "blocked"
   const fullLabel: Label | null =
     upgrade?.status === "done"
       ? (site.pages.find((p) => p.url === result?.url && p.label?.label_type === "full")?.label ?? null)
@@ -141,15 +150,16 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
       steps.push({
         id: "queued",
         name: "Page queued for full analysis",
-        description:
-          fullLabel && seconds !== null
+        description: blocked
+          ? (upgrade?.message ?? "Queued; full analysis is busy right now")
+          : fullLabel && seconds !== null
             ? `Full label ready ${seconds} seconds later; next request gets it from the cache`
             : "Reading and labelling the page in the background",
         elapsedMs: result.steps[result.steps.length - 1].elapsedMs,
         kind: "measured",
-        state: "done",
-        status: fullLabel ? "final" : "running",
-        timeText: seconds !== null ? `+${seconds} s` : undefined,
+        state: blocked ? "fallback" : "done",
+        status: fullLabel || blocked ? "final" : "running",
+        timeText: seconds !== null && fullLabel ? `+${seconds} s` : undefined,
       })
     }
   }
@@ -247,7 +257,7 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
           <div className="col-span-12 flex flex-col gap-4 lg:col-span-4">
             <BudgetCard contextMs={done ? result.contextMs : null} />
             {result && done && <PriceCard result={result} fullLabel={fullLabel} />}
-            {result && done && result.cache === "miss" && <LabelUpgradeCard quick={result.label} full={fullLabel} />}
+            {result && done && result.cache === "miss" && !blocked && <LabelUpgradeCard quick={result.label} full={fullLabel} />}
             <RecentRequestsCard recent={recent} selectedId={result?.id ?? null} onSelect={replay} />
           </div>
         </CardGrid>

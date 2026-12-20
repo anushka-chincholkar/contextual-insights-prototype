@@ -3,7 +3,8 @@
 import { create } from "zustand"
 import { persist, createJSONStorage } from "zustand/middleware"
 import { pageFromLabel } from "@/lib/fixtures/site"
-import type { DiscoveredPage, PageRecord, SiteRecord, TraceResult } from "@/lib/types"
+import { estimateUpliftRange } from "@/lib/price"
+import type { DiscoveredPage, Label, PageRecord, SiteRecord, TraceResult } from "@/lib/types"
 
 /*
  * Client state (Plan §8), persisted to localStorage. Screens that read it render only in the
@@ -41,9 +42,11 @@ export type Crawl = {
 export type Upgrade = {
   domain: string
   url: string
-  status: "pending" | "done"
+  /** blocked: no full analysis this time (allowance used, unreadable, failed); see message. */
+  status: "pending" | "done" | "blocked"
   queuedAt: number
   doneAt?: number
+  message?: string
 }
 
 export const MAX_RECENT = 8
@@ -68,7 +71,9 @@ type Actions = {
   patchSitePage: (domain: string, url: string, patch: Partial<PageRecord>) => void
   addRecent: (result: TraceResult) => void
   queueUpgrade: (domain: string, url: string) => void
-  completeUpgrade: (domain: string, url: string) => void
+  /** The full label landed: from the classifier, or an example's precomputed one when omitted. */
+  completeUpgrade: (domain: string, url: string, label?: Label) => void
+  blockUpgrade: (url: string, message: string) => void
 }
 
 export const useStore = create<State & Actions>()(
@@ -127,24 +132,34 @@ export const useStore = create<State & Actions>()(
 
       queueUpgrade: (domain, url) =>
         set((s) => ({ upgrades: { ...s.upgrades, [url]: { domain, url, status: "pending", queuedAt: Date.now() } } })),
-      completeUpgrade: (domain, url) =>
+      completeUpgrade: (domain, url, label) =>
         set((s) => {
           const site = s.sites[domain]
-          const pool = site?.unseenPool.find((p) => p.url === url)
           const upgrade = s.upgrades[url]
-          if (!site || !pool?.full || !upgrade) return s
+          const full = label ?? site?.unseenPool.find((p) => p.url === url)?.full
+          if (!site || !full || !upgrade) return s
+          // The page's row turns full in place; a page we hadn't listed joins the table.
+          const known = site.pages.some((p) => p.url === url)
+          const pages = known
+            ? site.pages.map((p) => (p.url === url ? { ...p, state: "full" as const, label: full } : p))
+            : [...site.pages, pageFromLabel(full)]
           return {
             sites: {
               ...s.sites,
               [domain]: {
                 ...site,
-                pages: [...site.pages, pageFromLabel(pool.full)],
+                pages,
                 unseenPool: site.unseenPool.filter((p) => p.url !== url),
+                estimatedUplift: estimateUpliftRange(pages.flatMap((p) => (p.label ? [p.label] : []))),
               },
             },
             upgrades: { ...s.upgrades, [url]: { ...upgrade, status: "done", doneAt: Date.now() } },
           }
         }),
+      blockUpgrade: (url, message) =>
+        set((s) =>
+          s.upgrades[url] ? { upgrades: { ...s.upgrades, [url]: { ...s.upgrades[url], status: "blocked", message } } } : s
+        ),
     }),
     {
       name: "contextual-insights-v1",
