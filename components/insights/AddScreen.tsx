@@ -40,12 +40,21 @@ export function AddScreen() {
   }, [phase, refetchBudget])
 
   // Handover: when labelling finishes, the site overview opens in this screen's place.
+  // At the 45 s handover (Plan D25) it opens too, while the remaining pages keep labelling; only on
+  // that change, so "Analyse another site" during background labelling stays on this screen.
+  const previousPhase = React.useRef(crawl?.phase)
   React.useEffect(() => {
-    if (crawl?.phase !== "done") return
-    const domain = crawl.domain
-    clearCrawl()
-    router.replace(`/insights?site=${encodeURIComponent(domain)}`)
-  }, [crawl?.phase, crawl?.domain, clearCrawl, router])
+    const before = previousPhase.current
+    previousPhase.current = crawl?.phase
+    if (!crawl) return
+    const overview = `/insights?site=${encodeURIComponent(crawl.domain)}`
+    if (crawl.phase === "done") {
+      clearCrawl()
+      router.replace(overview)
+    } else if (crawl.phase === "background" && before === "labelling") {
+      router.replace(overview)
+    }
+  }, [crawl, clearCrawl, router])
 
   function submit(input: string) {
     if (!isWebAddress(input)) {

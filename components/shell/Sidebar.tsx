@@ -73,17 +73,21 @@ export function Sidebar() {
       </nav>
 
       {/* Account block: plain text, not clickable, so not styled as a button */}
-      <div className="mt-auto flex items-center gap-3 px-5 pb-6 max-lg:justify-center max-lg:px-0">
-        <span
-          aria-hidden="true"
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-nav-active text-caption text-primary"
-        >
-          C
-        </span>
-        <p className="text-body-sm max-lg:sr-only">
-          <span className="block text-primary">Claire</span>
-          <span className="block text-muted">Home &amp; DIY site</span>
-        </p>
+      <div className="mt-auto px-3 pb-5 max-lg:flex max-lg:justify-center">
+        <div className="flex items-start gap-3 rounded-md border border-border bg-surface p-3 max-lg:border-0 max-lg:bg-transparent max-lg:p-0">
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-nav-active text-caption font-medium text-primary"
+          >
+            JD
+          </span>
+          <p className="min-w-0 text-body-sm max-lg:sr-only">
+            <span className="block truncate font-medium text-primary">Commercial Admin</span>
+            <span className="block truncate text-secondary">Head of Commercial</span>
+            <span className="block truncate text-secondary">Demo Media Group</span>
+            <span className="mt-2 block truncate text-muted">London, UK</span>
+          </p>
+        </div>
       </div>
     </aside>
   )

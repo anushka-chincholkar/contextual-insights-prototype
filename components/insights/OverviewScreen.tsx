@@ -66,6 +66,7 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
     <>
       <TopBar
         title={site.domain}
+        titleIsSite
         aside={<SubTabs domain={site.domain} />}
         actions={
           <Button asChild variant="link" className="text-body-sm max-md:hidden">

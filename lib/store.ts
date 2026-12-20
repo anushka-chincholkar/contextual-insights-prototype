@@ -3,6 +3,7 @@
 import * as React from "react"
 import { create } from "zustand"
 import { persist, createJSONStorage } from "zustand/middleware"
+import { exampleFor } from "@/data/examples"
 import { pageFromLabel } from "@/lib/fixtures/site"
 import { estimateUpliftRange } from "@/lib/price"
 import type { DiscoveredPage, Label, PageRecord, SiteRecord, TraceResult } from "@/lib/types"
@@ -168,7 +169,22 @@ export const useStore = create<State & Actions>()(
     {
       name: "contextual-insights-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 1,
+      version: 2,
+      // v2: the finance and car examples became live demo sites; forget their old fixture copies.
+      migrate: (persisted, version) => {
+        const s = persisted as State
+        if (version >= 2 || !s?.sites) return s
+        const gone = Object.keys(s.sites).filter((d) => s.sites[d].isExample && !exampleFor(d))
+        if (gone.length === 0) return s
+        const sites = Object.fromEntries(Object.entries(s.sites).filter(([d]) => !gone.includes(d)))
+        return {
+          ...s,
+          sites,
+          currentSite: s.currentSite && gone.includes(s.currentSite) ? null : s.currentSite,
+          recent: Object.fromEntries(Object.entries(s.recent ?? {}).filter(([d]) => !gone.includes(d))),
+          upgrades: Object.fromEntries(Object.entries(s.upgrades ?? {}).filter(([, u]) => !gone.includes(u.domain))),
+        }
+      },
     }
   )
 )
