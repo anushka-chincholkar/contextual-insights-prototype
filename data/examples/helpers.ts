@@ -5,16 +5,6 @@ import type { Intent, Label, Sentiment, Suitability } from "@/lib/types"
  * Labels are written by hand to look like the classifier's output for plausible UK pages.
  */
 
-export type ReportSectionInput = {
-  section: string
-  topic: string
-  pageviews: number
-  idlessShare: number
-  controlRpm: number
-  upliftPct: number
-  action: string
-}
-
 export type ExampleSite = {
   domain: string
   /** Text on the example chip on screen 1. */
@@ -25,7 +15,6 @@ export type ExampleSite = {
   quick: Label[]
   pool: { quick: Label; full: Label }[]
   estimatedUplift: { low: number; high: number }
-  report: ReportSectionInput[]
 }
 
 type Extra = {

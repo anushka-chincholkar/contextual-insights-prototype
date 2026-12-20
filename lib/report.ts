@@ -1,13 +1,21 @@
-import type { ReportSectionInput } from "@/data/examples/helpers"
 import type { Report, ReportSection, ReportTopic } from "@/lib/types"
 
 /*
- * P1 fixture for the content value report (screen 4). Hand-written per-section inputs for each
- * example site; the derived figures follow PRD §6: identified = control ÷ 0.6, and
- * underpriced sections rank by ID-less pageviews × (identified RPM − contextual ID-less RPM).
- * P7 replaces the inputs with the seeded simulation fed by real labels.
+ * The content value report from per-section figures (PRD F5, §6): identified RPM = control ÷ 0.6,
+ * and underpriced sections rank by ID-less pageviews × (identified RPM − contextual ID-less RPM).
+ * The per-section figures come from lib/simulate.ts.
  */
-const IDENTIFIED_DISCOUNT = 0.6
+export const IDENTIFIED_DISCOUNT = 0.6
+
+export type ReportSectionInput = {
+  section: string
+  topic: string
+  pageviews: number
+  idlessShare: number
+  controlRpm: number
+  upliftPct: number
+  action: string
+}
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 export function buildReport(domain: string, inputs: ReportSectionInput[]): Report {

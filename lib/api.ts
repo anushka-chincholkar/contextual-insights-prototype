@@ -1,17 +1,12 @@
 "use client"
 
-import { exampleFor } from "@/data/examples"
 import { checkAddress, runAdRequest, type AdRequestOutcome } from "@/lib/fixtures/ad-request"
-import { buildReport } from "@/lib/fixtures/report"
 import type { ApiError, BudgetResponse, ClassifyResponse, DiscoverResponse, Label, Report, SiteRecord, TraceResult } from "@/lib/types"
 
 /*
- * The one place the UI gets data from (Plan §1). In P1 every function returns fixtures, in the
- * shape of the final API responses (Plan §7); later phases swap each body for a fetch to its
- * route without touching the UI.
+ * The one place the UI gets data from (Plan §1): each function calls its route (Plan §7).
+ * Example sites' ad requests run in the browser (Plan D14).
  */
-
-const latency = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export type Budget = BudgetResponse
 
@@ -22,11 +17,15 @@ export async function getBudget(site?: string): Promise<Budget> {
   return (await res.json()) as Budget
 }
 
-/** POST /api/report (P7). */
-export async function getReport(domain: string): Promise<Report | null> {
-  await latency(200)
-  const example = exampleFor(domain)
-  return example ? buildReport(domain, example.report) : null
+/** POST /api/report: the content value report from the labels the overview shows. null: nothing to report. */
+export async function getReport(site: SiteRecord): Promise<Report | null> {
+  const labels = site.pages.flatMap((p) => (p.label ? [p.label] : []))
+  try {
+    return await post<Report>("/api/report", { domain: site.domain, labels })
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.code === "no_site") return null
+    throw error
+  }
 }
 
 /**

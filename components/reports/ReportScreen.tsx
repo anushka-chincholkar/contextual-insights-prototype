@@ -17,6 +17,7 @@ import { TopicTable, UnderpricedCard } from "@/components/reports/ReportCards"
 import { getReport } from "@/lib/api"
 import { gbp, pct, signedPct } from "@/lib/format"
 import { useStore } from "@/lib/store"
+import type { SiteRecord } from "@/lib/types"
 
 /*
  * Screen 4: Content value (Brief §7, PRD F5) for the current site. Presented as real
@@ -26,18 +27,26 @@ const caption = <span className="text-body-sm text-muted">Last 30 days</span>
 
 export function ReportScreen() {
   use(browser("The analysed site is kept in this browser's localStorage."))
-  const domain = useStore((s) => (s.currentSite && s.sites[s.currentSite] ? s.currentSite : null))
+  const site = useStore((s) => (s.currentSite ? (s.sites[s.currentSite] ?? null) : null))
+  if (!site) return <EmptyReport />
+  return <Report site={site} />
+}
+
+/** Labels in, report out; the query key follows the labels, so an upgraded page updates the report. */
+function labelsKey(site: SiteRecord): string {
+  return site.pages.map((p) => `${p.url}|${p.label?.label_type}|${p.label?.confidence}|${p.label?.intent_stage}`).join(";")
+}
+
+function Report({ site }: { site: SiteRecord }) {
+  const domain = site.domain
   const report = useQuery({
-    queryKey: ["report", domain],
-    queryFn: () => getReport(domain as string),
-    enabled: domain !== null,
+    queryKey: ["report", domain, labelsKey(site)],
+    queryFn: () => getReport(site),
+    placeholderData: (previous) => previous,
   })
 
-  if (!domain) return <EmptyReport />
-
   const r = report.data
-  // P7 builds reports for real sites; until then only the examples have one.
-  if (report.isSuccess && r === null) return <NotYetReport domain={domain} />
+  if (report.isSuccess && r === null) return <EmptyReport />
   return (
     <>
       <TopBar title="Content value" aside={caption} domain={domain} />
@@ -87,25 +96,6 @@ export function ReportScreen() {
             )
           )}
         </CardGrid>
-      </PageContent>
-    </>
-  )
-}
-
-function NotYetReport({ domain }: { domain: string }) {
-  return (
-    <>
-      <TopBar title="Content value" aside={caption} domain={domain} />
-      <PageContent>
-        <Card className="flex flex-col items-center px-6 py-12 text-center">
-          <h2 className="text-title-section text-primary">The content value report for your own site is coming</h2>
-          <p className="mt-1 max-w-md text-body text-secondary">
-            This build reports on the example sites only. Your labelled pages are on the Overview tab.
-          </p>
-          <Button asChild className="mt-6">
-            <Link href={`/insights?site=${encodeURIComponent(domain)}`}>Back to the overview</Link>
-          </Button>
-        </Card>
       </PageContent>
     </>
   )
