@@ -3,7 +3,7 @@ import { env as readEnv, type Env } from "@/lib/server/env"
 import { extract } from "@/lib/server/extract"
 import { fetchPage, type FetchResult } from "@/lib/server/fetch-page"
 import { classifyWithGroq, type GroqResult } from "@/lib/server/groq"
-import { activeModel, claimSlot, recordUsage, releaseSlot, switchToFallback } from "@/lib/server/rate-limit"
+import { activeModel, claimSlot, countUpgrade, recordUsage, releaseSlot, switchToFallback, upgradesUsed } from "@/lib/server/rate-limit"
 import { quickLabel } from "@/lib/quick-label"
 import { cleanUrl, pathOf, sectionOf } from "@/lib/url"
 import type { ClassifyResponse, Label } from "@/lib/types"
@@ -24,6 +24,8 @@ export type ClassifyDeps = {
   env?: Env
   fetchPage?: (url: string, timeoutMs: number) => Promise<FetchResult>
   groq?: typeof classifyWithGroq
+  /** A requested upgrade for this site: draws on its daily upgrade allowance (D13). Cache hits are free. */
+  upgradeFor?: string
 }
 
 const READ_FAILURE: Record<string, string> = {
@@ -64,7 +66,13 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
   }
 
   const content = extract(page.html, url, settings.pageWordLimit)
-  const fallback = () => quickLabel(url, content.title)
+  const fallback = () => quickLabel(url, content.title, content.description)
+
+  const site = deps.upgradeFor
+  if (site && (await upgradesUsed(site, now())) >= settings.liveUpgradesPerSite) {
+    if (stale) return { status: "ok", label: stale, cached: true }
+    return { status: "budget", label: fallback(), scope: "site" }
+  }
 
   const claim = await claimSlot(settings, now())
   mark(claim.ok ? "slot claimed" : "no slot")
@@ -77,6 +85,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
     }
     return { status: "wait", retryAfterMs: Math.ceil(claim.retryAfterMs) }
   }
+  if (site) await countUpgrade(site, now(), 1)
 
   const model = await activeModel(settings.groqModel, now())
   const call = deps.groq ?? classifyWithGroq
@@ -125,6 +134,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
       return { status: "retry" }
     case "error":
       await releaseSlot(now())
+      if (site) await countUpgrade(site, now(), -1)
       console.error("[classify]", result.detail)
       return { status: "failed", message: "Couldn't classify this page." }
   }

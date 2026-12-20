@@ -18,6 +18,7 @@ const env: Env = {
   maxPagesPerSite: 5,
   visiblePages: 15,
   maxNewSitesPerVisitor: 3,
+  liveUpgradesPerSite: 5,
   visitorSalt: "salt",
 }
 const NOW = Date.UTC(2026, 11, 20, 10)
@@ -51,6 +52,7 @@ describe("discoverSite", () => {
     const stale = { ...quickLabel("https://news.example/section-1/page-1"), label_type: "full" as const, label_version: 1 }
     await putLabel(full)
     await putLabel(stale)
+    await putLabel(quickLabel("https://news.example/section-2/page-2"))
     const other = visitorKey("5.6.7.8", NOW, "salt")
     const res = await run("https://www.news.example/section-2/page-2?utm_source=x", other)
     expect(res.ok && !res.response.isExample && res.response.cached).toBe(true)

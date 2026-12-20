@@ -22,7 +22,7 @@ export function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 export type ClassifyOutcome =
   | { kind: "full"; label: Label }
-  | { kind: "quick"; label: Label; why: "unreadable" | "budget"; reason?: string }
+  | { kind: "quick"; label: Label; why: "unreadable" | "budget"; reason?: string; scope?: "daily" | "site" }
   | { kind: "failed"; message: string }
   | { kind: "cancelled" }
 
@@ -66,7 +66,7 @@ export async function classifyUntilSettled(url: string, site: string, reason: "p
       case "unreadable":
         return { kind: "quick", label: res.label, why: "unreadable", reason: res.reason }
       case "budget":
-        return { kind: "quick", label: res.label, why: "budget" }
+        return { kind: "quick", label: res.label, why: "budget", ...(res.scope ? { scope: res.scope } : {}) }
       case "failed":
         return { kind: "failed", message: res.message }
     }

@@ -20,6 +20,7 @@ export function env() {
     maxPagesPerSite: num("MAX_PAGES_PER_SITE", 5),
     visiblePages: num("PRECRAWL_VISIBLE_PAGES", 15),
     maxNewSitesPerVisitor: num("MAX_NEW_SITES_PER_VISITOR", 3),
+    liveUpgradesPerSite: num("LIVE_UPGRADES_PER_SITE", 5),
     visitorSalt: process.env.VISITOR_SALT ?? "",
   }
 }

@@ -32,7 +32,8 @@ export async function POST(request: Request) {
   if (domainOf(cleanUrl(body.url)) !== site) return fail(400, "other_domain", `Paste a page from ${site}`)
 
   try {
-    return Response.json(await classifyPage(body.url))
+    // Example sites never reach here (the browser scripts them), so every upgrade is a real one.
+    return Response.json(await classifyPage(body.url, body.reason === "upgrade" ? { upgradeFor: site } : {}))
   } catch (error) {
     console.error("[classify] unhandled", error)
     return fail(500, "server_error", "Couldn't classify this page. Try again.")

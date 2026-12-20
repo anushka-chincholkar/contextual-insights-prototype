@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfidenceMeter, IntentChip, LabelBadge } from "@/components/chips/chips"
+import { Crossfade } from "@/components/common/Crossfade"
 import { cn } from "@/lib/utils"
 import type { PageRecord } from "@/lib/types"
 
@@ -87,13 +88,19 @@ export function PagesTable({ pages, selectedUrl, section, clearSectionHref, onSe
                   </button>
                 </td>
                 <td className="px-3 whitespace-nowrap">
-                  <IntentChip intent={p.label.intent_stage} />
+                  <Crossfade swapKey={p.label.label_type}>
+                    <IntentChip intent={p.label.intent_stage} />
+                  </Crossfade>
                 </td>
                 <td className="px-3 whitespace-nowrap">
-                  <LabelBadge type={p.label.label_type} />
+                  <Crossfade swapKey={p.label.label_type}>
+                    <LabelBadge type={p.label.label_type} />
+                  </Crossfade>
                 </td>
                 <td className="px-3 whitespace-nowrap">
-                  <ConfidenceMeter value={p.label.confidence} />
+                  <Crossfade swapKey={p.label.label_type}>
+                    <ConfidenceMeter value={p.label.confidence} />
+                  </Crossfade>
                 </td>
                 <td className="pr-3 text-muted">
                   <ChevronRight aria-hidden="true" className="size-4" />

@@ -43,10 +43,24 @@ export type Selection = { found: number; visible: DiscoveredPage[]; chosen: stri
 
 type Options = { full?: number; visible?: number; holdBack?: number }
 
+/*
+ * Link text makes a good title only when it names the page: "Read full review →" or "9.1/10"
+ * don't, so those fall back to the address ("Honda civic hybrid").
+ */
+const GENERIC_LINK = /^(read|view|see|learn|find out|continue|more|click|go|open|details|full review|read more|read full|read the|watch|shop|buy now|here)\b/i
+
+export function usefulTitle(text: string | undefined): string | null {
+  const t = text?.replace(/\s+/g, " ").replace(/[→›»>]+\s*$/, "").trim() ?? ""
+  if (t.length < 6) return null
+  if (GENERIC_LINK.test(t)) return null
+  if ((t.match(/[a-z]/gi) ?? []).length < t.length / 2) return null // mostly digits or symbols, like a rating
+  if (t.split(" ").length < 2) return null
+  return t.slice(0, 140)
+}
+
 function page(url: string, title?: string): DiscoveredPage {
   const path = pathOf(url)
-  const clean = title?.replace(/\s+/g, " ").trim()
-  return { url, path, section: sectionOf(path), title: clean && clean.length > 2 ? clean.slice(0, 140) : titleFromSlug(url) }
+  return { url, path, section: sectionOf(path), title: title ?? titleFromSlug(url) }
 }
 
 /** One from each section in turn, sections in order of first appearance. */
@@ -82,7 +96,9 @@ export function selectPages(found: FoundUrl[], pastedUrl: string, options: Optio
     } catch {
       continue
     }
-    if (item.title && !titles.has(url)) titles.set(url, item.title)
+    // Several links may point at one page: keep the first whose text names it.
+    const title = usefulTitle(item.title)
+    if (title && !titles.has(url)) titles.set(url, title)
     if (seen.has(url)) continue
     seen.add(url)
     if (isArticleUrl(url)) articles.push(url)

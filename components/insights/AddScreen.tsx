@@ -23,7 +23,7 @@ export function AddScreen() {
   const router = useRouter()
   const crawl = useStore((s) => s.crawl)
   const clearCrawl = useStore((s) => s.clearCrawl)
-  const budget = useQuery({ queryKey: ["budget"], queryFn: getBudget })
+  const budget = useQuery({ queryKey: ["budget"], queryFn: () => getBudget() })
 
   const [value, setValue] = React.useState(() => crawl?.startUrl ?? "")
   const [error, setError] = React.useState<string | null>(null)
