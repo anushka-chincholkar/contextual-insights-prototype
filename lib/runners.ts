@@ -104,9 +104,13 @@ async function runExampleCrawl(example: ExampleSite) {
 const scheduled = new Set<string>()
 
 /** Queue an unseen page for full analysis; on example sites the result is precomputed. */
+/** false when the page is already waiting or done, so a repeat request doesn't queue it again. */
 export function queueExampleUpgrade(domain: string, url: string) {
+  const current = useStore.getState().upgrades[url]
+  if (current?.status === "pending" || current?.status === "done") return false
   useStore.getState().queueUpgrade(domain, url)
   scheduleUpgrade(domain, url, EXAMPLE_TIMING.upgradeMs)
+  return true
 }
 
 function scheduleUpgrade(domain: string, url: string, delay: number) {

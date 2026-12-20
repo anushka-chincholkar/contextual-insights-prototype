@@ -26,7 +26,7 @@ export function Sidebar() {
 
   return (
     <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col border-r border-border bg-sidebar lg:w-[232px]">
-      {/* Neutral wordmark, not the Media.net logo */}
+      {/* Neutral wordmark: no company logo */}
       <div className="flex h-14 items-center gap-2.5 px-6 max-lg:justify-center max-lg:px-0">
         <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-brand" />
         <span className="text-title-card text-primary max-lg:sr-only">Publisher Console</span>
@@ -79,7 +79,7 @@ export function Sidebar() {
             aria-hidden="true"
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-nav-active text-caption font-medium text-primary"
           >
-            JD
+            CH
           </span>
           <p className="min-w-0 text-body-sm max-lg:sr-only">
             <span className="block truncate font-medium text-primary">Commercial Admin</span>

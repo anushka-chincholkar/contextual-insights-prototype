@@ -12,10 +12,16 @@ export function siteHref(domain: string): string | null {
  */
 export function SiteLink({ domain, className }: { domain: string; className?: string }) {
   const href = siteHref(domain)
-  if (!href) return <span className={className}>{domain}</span>
+  if (!href)
+    return (
+      <span className={className} title={domain}>
+        {domain}
+      </span>
+    )
   return (
     <a
       href={href}
+      title={domain}
       target="_blank"
       rel="noopener noreferrer"
       className={cn(

@@ -5,7 +5,7 @@ import { SiteLink } from "@/components/shell/SiteLink"
 /*
  * Brief §5, Top bar: 56px, white. Page title on the left (title-page), optionally followed by
  * a caption ("Last 30 days") or the Overview / Live requests sub-tabs. On the right, any page
- * actions, the current site's domain in mono once known, then the "Concept prototype" pill.
+ * actions, the current site's domain in mono once known, then the prototype pill.
  * No refresh, settings or account menus, since they wouldn't work.
  */
 type TopBarProps = {
