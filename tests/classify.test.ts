@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { memoryLabels } from "@/lib/server/cache"
+import { LABEL_VERSION, memoryLabels, putLabel } from "@/lib/server/cache"
 import { classifyPage, type ClassifyDeps } from "@/lib/server/classify"
 import type { Env } from "@/lib/server/env"
 import type { GroqResult } from "@/lib/server/groq"
@@ -126,5 +126,46 @@ describe("classifyPage", () => {
   it("says so when no API key is configured", async () => {
     const { deps: d } = deps([], { env: { ...env, groqApiKey: "" } })
     expect(await classifyPage(URL_, d)).toEqual({ status: "failed", message: "Page analysis isn't set up on this server yet." })
+  })
+
+  it("stamps new full labels with the current label version", async () => {
+    const { deps: d } = deps([ok])
+    const r = await classifyPage(URL_, d)
+    expect(r.status === "ok" && r.label.label_version).toBe(LABEL_VERSION)
+  })
+})
+
+describe("stale labels (older LABEL_VERSION)", () => {
+  const old = {
+    url: CLEAN,
+    title: "Best induction hobs",
+    section: "/kitchens",
+    label_type: "full" as const,
+    ...output,
+    intent_stage: "researching" as const,
+    language: "en",
+  }
+
+  it("relabels a page whose full label predates the current rules", async () => {
+    await putLabel(old)
+    const { deps: d, calls } = deps([ok])
+    const r = await classifyPage(URL_, d)
+    expect(calls).toHaveBeenCalledTimes(1)
+    expect(r).toMatchObject({ status: "ok", cached: false, label: { intent_stage: "comparing", label_version: LABEL_VERSION } })
+    const again = await classifyPage(URL_, d)
+    expect(again).toMatchObject({ status: "ok", cached: true })
+    expect(calls).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps serving the old full label when the page can't be read now", async () => {
+    await putLabel(old)
+    const { deps: d } = deps([], { fetchPage: async () => ({ ok: false as const, kind: "blocked" as const, detail: "HTTP 403" }) })
+    expect(await classifyPage(URL_, d)).toMatchObject({ status: "ok", cached: true, label: { label_type: "full", intent_stage: "researching" } })
+  })
+
+  it("keeps serving the old full label once the daily allowance is used up", async () => {
+    await putLabel(old)
+    const { deps: d } = deps([], { env: { ...env, dailyCap: 0 } })
+    expect(await classifyPage(URL_, d)).toMatchObject({ status: "ok", cached: true, label: { intent_stage: "researching" } })
   })
 })

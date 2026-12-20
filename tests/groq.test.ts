@@ -35,6 +35,10 @@ describe("prompt", () => {
     expect(TOPICS).toContain("News & Politics")
     for (const t of TOPICS) expect(SYSTEM_PROMPT).toContain(`- ${t}`)
     expect(userPrompt("https://x.example/a", page)).toMatch(/^<page>\n[\s\S]*\n<\/page>$/)
+    // Intent wording tested against real pages (2026-12-20): a purchase page is never researching.
+    expect(SYSTEM_PROMPT).toContain("is never researching, even if it calls itself a guide or explainer")
+    expect(SYSTEM_PROMPT).toMatch(/reviews of a single product or model/)
+    expect(SYSTEM_PROMPT).toMatch(/"X vs Y" between products or options to buy/)
   })
 })
 

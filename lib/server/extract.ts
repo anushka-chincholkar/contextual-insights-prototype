@@ -28,6 +28,16 @@ function words(text: string, limit: number): { text: string; count: number } {
   return { text: all.slice(0, limit).join(" "), count: all.length }
 }
 
+/*
+ * Readability's textContent and cheerio's text() join neighbouring blocks with no space
+ * ("Cost FirstTreat the car's…"), which runs words together. A space before each closing
+ * opening and closing block tag (and <br>) keeps them apart; the markup is otherwise unchanged.
+ */
+const BLOCK_TAG = /<\/?(p|h[1-6]|li|dt|dd|div|section|article|aside|header|footer|blockquote|figcaption|td|th|tr|pre|br)\b[^>]*>/gi
+export function spaceBlocks(html: string): string {
+  return html.replace(BLOCK_TAG, " $&")
+}
+
 export function extract(html: string, pageUrl: string, wordLimit = 600): Extracted {
   const $ = cheerio.load(html)
   const title = squash($("meta[property='og:title']").attr("content") || $("title").first().text() || $("h1").first().text())
@@ -60,15 +70,16 @@ export function extract(html: string, pageUrl: string, wordLimit = 600): Extract
 
   let main = ""
   try {
-    const { document } = parseHTML(html)
+    const { document } = parseHTML(spaceBlocks(html))
     const article = new Readability(document as unknown as Document, { charThreshold: 200 }).parse()
     main = article?.textContent ?? ""
   } catch {
     main = ""
   }
   if (squash(main).length < 200) {
-    $("script, style, noscript, nav, header, footer, aside, form").remove()
-    main = $("main").text() || $("article").text() || $("body").text()
+    const $text = cheerio.load(spaceBlocks(html))
+    $text("script, style, noscript, nav, header, footer, aside, form").remove()
+    main = $text("main").text() || $text("article").text() || $text("body").text()
   }
 
   const { text, count } = words(main, wordLimit)

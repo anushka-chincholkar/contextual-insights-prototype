@@ -28,6 +28,8 @@ export type Label = {
   created_at?: number
   /** Why the label is weaker than usual, for example "Thin page: little text to read". */
   note?: string
+  /** Full labels: the labelling rules that made it (lib/server/cache.ts LABEL_VERSION). Absent means 1. */
+  label_version?: number
 }
 
 export type PageState = "queued" | "analysing" | "full" | "quick" | "unreadable" | "failed"
