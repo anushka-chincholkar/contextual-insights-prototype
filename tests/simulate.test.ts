@@ -19,7 +19,7 @@ describe("simulateReport", () => {
   })
 
   it("orders identified above contextual, and contextual at or above control, in every section", () => {
-    for (const i of [0, 1, 2]) {
+    for (const i of EXAMPLES.keys()) {
       for (const s of simulateReport(EXAMPLES[i].domain, labelsOf(i))!.sections) {
         expect(s.identifiedRpm).toBeGreaterThan(s.contextualRpm)
         expect(s.contextualRpm).toBeGreaterThanOrEqual(s.controlRpm)

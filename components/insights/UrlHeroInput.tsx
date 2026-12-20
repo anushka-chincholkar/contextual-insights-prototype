@@ -5,11 +5,11 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { UrlField } from "@/components/common/UrlField"
 import { ChipButton } from "@/components/common/ChipButton"
-import { EXAMPLES } from "@/data/examples"
+import { EXAMPLE_CHIPS } from "@/data/examples"
 
 /*
  * Screen 1, input card (Brief §6 URL input, §7 screen 1): title with the three steps on the right,
- * one 44px input and "Analyse my content", then three example chips and the visitor allowance.
+ * one 44px input and "Analyse my content", then the example chips (one fixture site, two live demo sites) and the visitor allowance.
  */
 type Props = {
   value: string
@@ -59,9 +59,9 @@ export function UrlHeroInput({ value, onChange, onSubmit, error, busy, sitesRema
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="text-body-sm text-secondary">Or try an example:</span>
-        {EXAMPLES.map((example) => (
+        {EXAMPLE_CHIPS.map((example) => (
           <ChipButton
-            key={example.domain}
+            key={example.startUrl}
             onClick={() => {
               onChange(example.startUrl)
               onSubmit(example.startUrl)

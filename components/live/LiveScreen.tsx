@@ -167,7 +167,7 @@ function LiveRequests({ site, initialUrl }: { site: SiteRecord; initialUrl: stri
 
   return (
     <>
-      <TopBar title={site.domain} aside={<SubTabs domain={site.domain} />} />
+      <TopBar title={site.domain} titleIsSite aside={<SubTabs domain={site.domain} />} />
       <PageContent>
         <CardGrid>
           <Card className="col-span-12">
