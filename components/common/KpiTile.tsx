@@ -17,10 +17,10 @@ type KpiTileProps = {
 export function KpiTile({ label, value, sub, positive, simulated, loading, className }: KpiTileProps) {
   return (
     <section className={cn("flex min-h-[104px] flex-col rounded-md border border-border bg-surface p-4 shadow-card", className)}>
-      <h3 className="flex items-center gap-2 text-caption text-secondary">
+      <h2 className="flex items-center gap-2 text-caption text-secondary">
         {label}
         {simulated && <SimulatedPill />}
-      </h3>
+      </h2>
       {loading ? (
         <span aria-hidden="true" className="mt-2 h-8 w-24 animate-pulse rounded-sm bg-nav-active" />
       ) : (

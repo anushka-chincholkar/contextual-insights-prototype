@@ -1,11 +1,12 @@
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 import { DealPill } from "@/components/chips/chips"
 import type { Deal } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 /* Screen 2, deal categories (Brief §7): each eligible deal with a page count, and the eligibility rule. */
-export function DealsCard({ deals }: { deals: { deal: Deal; pages: number }[] }) {
+export function DealsCard({ deals, className }: { deals: { deal: Deal; pages: number }[]; className?: string }) {
   return (
-    <Card className="col-span-12 lg:col-span-4">
+    <Card className={cn("col-span-12 lg:col-span-4", className)}>
       <CardHeader>
         <CardTitle>Deal categories</CardTitle>
       </CardHeader>

@@ -77,6 +77,14 @@ describe("discoverSite", () => {
     expect((await run("https://d.example/", tomorrow)).ok).toBe(true)
   })
 
+  it("lets the live demo examples through after the limit, without counting them", async () => {
+    for (const host of ["a.example", "b.example", "c.example"]) expect((await run(`https://${host}/`)).ok).toBe(true)
+    const res = await run("https://money-wise-demo.netlify.app/")
+    expect(res.ok && !res.response.isExample && res.response.cached).toBe(false)
+    expect(discover).toHaveBeenCalledTimes(4)
+    expect(await sitesAddedToday(ME)).toBe(3)
+  })
+
   it("adds a notice when only the pasted page could be found", async () => {
     discover.mockResolvedValueOnce({ urls: [], source: "pasted", detail: [] })
     const res = await run("https://tiny.example/blog/only-post")

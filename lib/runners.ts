@@ -183,8 +183,8 @@ export const HANDOVER_MS = 45_000
 const QUICK_CONCURRENCY = 4
 const DISCOVER_FAILED = "We couldn't look through your site. Try again."
 const NOTICE = {
-  unreadable: { text: "Some pages couldn't be read, so they have quick labels from their address.", variant: "warning" as const },
-  budget: { text: "Today's page analysis allowance is used up, so some pages have quick labels for now. Try again tomorrow.", variant: "info" as const },
+  unreadable: { text: "We couldn’t read some pages, so they have quick labels. In practice, sites allow our crawler.", variant: "warning" as const },
+  budget: { text: "Full analysis is busy right now, so new pages have quick labels for the moment.", variant: "info" as const },
   failed: { text: "We couldn't classify some pages, so they have quick labels for now.", variant: "warning" as const },
 }
 

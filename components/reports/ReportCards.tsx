@@ -24,7 +24,7 @@ export function UnderpricedCard({ domain, sections }: { domain: string; sections
             {s.action && <p className="mt-1.5 text-body-sm text-secondary">{s.action}</p>}
             <Link
               href={`/insights?site=${encodeURIComponent(domain)}&section=${encodeURIComponent(s.section)}`}
-              className="mt-2 inline-flex items-center gap-0.5 rounded-sm text-body-sm font-medium text-action-hover hover:underline"
+              className="relative mt-2 inline-flex items-center gap-0.5 rounded-sm after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] text-body-sm font-medium text-action-hover hover:underline"
             >
               View pages
               <ChevronRight aria-hidden="true" className="size-3.5" />

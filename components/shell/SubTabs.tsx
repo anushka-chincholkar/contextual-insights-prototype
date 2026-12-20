@@ -28,7 +28,7 @@ export function SubTabs({ domain }: SubTabsProps) {
               href={tab.href}
               aria-current={tab.active ? "page" : undefined}
               className={cn(
-                "inline-flex h-7 items-center rounded-md px-2.5 text-body-sm font-medium whitespace-nowrap transition-colors",
+                "relative inline-flex h-7 items-center rounded-md px-2.5 after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-[''] text-body-sm font-medium whitespace-nowrap transition-colors",
                 tab.active
                   ? "bg-nav-active text-primary"
                   : "text-secondary hover:bg-nav-active/60 hover:text-primary"

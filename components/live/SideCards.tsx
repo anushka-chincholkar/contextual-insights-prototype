@@ -175,12 +175,12 @@ export function RecentRequestsCard({
               <button
                 onClick={() => onSelect(r)}
                 aria-current={r.id === selectedId ? "true" : undefined}
-                aria-label={`Replay ${r.path}, ${r.cache === "hit" ? "cache hit" : "quick label"}, ${duration(r.contextMs)}`}
                 className={cn(
                   "flex h-11 w-full items-center gap-2 px-4 text-left transition-colors",
                   r.id === selectedId ? "bg-action-tint" : "hover:bg-sunken"
                 )}
               >
+                <span className="sr-only">Replay </span>
                 <span className="min-w-0 flex-1 truncate font-mono text-mono text-primary">{r.path}</span>
                 <ResultPill kind={r.cache === "hit" ? "hit" : "quick"} />
                 <span className="w-12 shrink-0 text-right font-mono text-mono text-secondary tabular-nums">{duration(r.contextMs)}</span>

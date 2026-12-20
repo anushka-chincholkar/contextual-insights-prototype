@@ -1,4 +1,4 @@
-import { exampleFor } from "@/data/examples"
+import { exampleFor, LIVE_EXAMPLES } from "@/data/examples"
 import { MAX_CANDIDATES, selectPages } from "@/lib/discover-select"
 import { isCurrentLabel, listSiteLabels } from "@/lib/server/cache"
 import { env as readEnv, type Env } from "@/lib/server/env"
@@ -51,7 +51,9 @@ export async function discoverSite(rawUrl: string, visitor: string, deps: Discov
   const existing = await sites.get<SiteDiscovery>(domain)
   if (existing) return cachedResponse(existing.data)
 
-  if ((await sitesAddedToday(visitor, visitors)) >= settings.maxNewSitesPerVisitor)
+  // The live demo sites are examples too: the visitor-limit note points people to them (Brief §8).
+  const demo = LIVE_EXAMPLES.some((e) => domainOf(e.startUrl) === domain)
+  if (!demo && (await sitesAddedToday(visitor, visitors)) >= settings.maxNewSitesPerVisitor)
     return { ok: false, code: "visitor_limit", message: VISITOR_LIMIT_MESSAGE }
 
   const found = await (deps.discover ?? discoverUrls)(pasted)
@@ -72,6 +74,6 @@ export async function discoverSite(rawUrl: string, visitor: string, deps: Discov
     const theirs = await sites.get<SiteDiscovery>(domain)
     if (theirs) return cachedResponse(theirs.data)
   }
-  await countNewSite(visitor, visitors)
+  if (!demo) await countNewSite(visitor, visitors)
   return { ok: true, response: { ...record, cached: false, isExample: false } }
 }

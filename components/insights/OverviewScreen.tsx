@@ -20,8 +20,9 @@ import { labelledPages, overviewStats } from "@/lib/site-stats"
 import type { SiteRecord } from "@/lib/types"
 
 /*
- * Screen 2: Site overview, Overview tab (Brief §7, PRD F1 to F3). With the side panel open the
- * content narrows: KPIs two per row, topics full width, the deal card hidden.
+ * Screen 2: Site overview, Overview tab (Brief §7, PRD F1 to F3). From 1,280px the side panel sits
+ * beside the content, which narrows: KPIs two per row, topics full width, the deal card hidden.
+ * Narrower, the panel slides over the content, so the layout stays as it is.
  */
 type Props = { site: SiteRecord; pageUrl: string | null; section: string | null }
 
@@ -75,7 +76,7 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
         }
       />
       <div className="flex min-w-0 flex-1">
-        <PageContent className={cn("min-w-0", open && "lg:max-w-none")}>
+        <PageContent className={cn("min-w-0", open && "xl:max-w-none")}>
           <CardGrid>
             {stillLabelling > 0 && (
               <NoticeBanner variant="info" className="col-span-12">
@@ -92,7 +93,7 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
                 This site is outside the pilot categories, so no deals apply.
               </NoticeBanner>
             )}
-            <div className={cn("col-span-12 grid gap-4", open ? "grid-cols-2" : "grid-cols-2 lg:grid-cols-4")}>
+            <div className={cn("col-span-12 grid gap-4", open ? "grid-cols-2 lg:grid-cols-4 xl:grid-cols-2" : "grid-cols-2 lg:grid-cols-4")}>
               <KpiTile label="Pages labelled" value={stats.total} sub={`${stats.full} fully analysed, ${stats.quick} quick`} />
               <KpiTile label="High-confidence labels" value={`${stats.highConfidencePct}%`} sub="of fully analysed pages" />
               <KpiTile
@@ -112,8 +113,8 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
               />
             </div>
 
-            <TopicsCard topics={stats.topics} className={open ? "col-span-12" : "lg:col-span-8"} />
-            {!open && <DealsCard deals={stats.deals} />}
+            <TopicsCard topics={stats.topics} className={open ? "lg:col-span-8 xl:col-span-12" : "lg:col-span-8"} />
+            <DealsCard deals={stats.deals} className={open ? "xl:hidden" : undefined} />
 
             <PagesTable
               pages={pages}
