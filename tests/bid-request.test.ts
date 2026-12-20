@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildAfter, buildBefore } from "@/lib/bid-request"
+import { buildAfter, buildBefore, diffPaths } from "@/lib/bid-request"
 import { addedSummary, jsonLines } from "@/lib/json-lines"
 import { matchDeal } from "@/lib/deals"
 import type { Label } from "@/lib/types"
@@ -31,7 +31,8 @@ describe("bid request", () => {
   it("adds categories, keywords and the matched deal without touching the original", () => {
     const before = buildBefore(url, "example.com")
     const { after, addedPaths } = buildAfter(before, label, matchDeal(label))
-    expect(addedPaths).toEqual(["site.cattax", "site.cat", "site.content", "imp.0.pmp"])
+    expect(addedPaths).toEqual(["imp.0.pmp", "site.cattax", "site.cat", "site.content"])
+    expect((after.imp as { pmp: { deals: { id: string }[] } }[])[0].pmp.deals).toEqual([{ id: "UKD-HOME-01" }])
     const site = after.site as Record<string, unknown>
     expect(site.cat).toEqual(["IAB-HomeImprovement"])
     expect(site.content).toEqual({ keywords: "induction hob,kitchen renovation", language: "en" })
@@ -39,10 +40,30 @@ describe("bid request", () => {
   })
 
   it("adds no deal object when nothing matched", () => {
-    const quick = { ...label, label_type: "quick" as const }
-    const { after, addedPaths } = buildAfter(buildBefore(url, "example.com"), quick, matchDeal(quick))
-    expect(addedPaths).not.toContain("imp.0.pmp")
+    const researching = { ...label, intent_stage: "researching" as const }
+    const { after, addedPaths } = buildAfter(buildBefore(url, "example.com"), researching, matchDeal(researching))
+    expect(addedPaths).toEqual(["site.cattax", "site.cat", "site.content"])
     expect((after.imp as Record<string, unknown>[])[0].pmp).toBeUndefined()
+  })
+
+  it("gives a quick label only its parent category", () => {
+    const quick = { ...label, label_type: "quick" as const }
+    const { after } = buildAfter(buildBefore(url, "example.com"), quick, matchDeal(quick))
+    expect((after.site as Record<string, unknown>).cat).toEqual(["IAB-HomeAndGarden"])
+    const full = buildAfter(buildBefore(url, "example.com"), label, matchDeal(label)).after
+    expect((full.site as Record<string, unknown>).cat).toEqual(["IAB-HomeImprovement"])
+  })
+})
+
+describe("diffPaths", () => {
+  it("lists exactly the new paths, outermost first, in document order", () => {
+    const before = { a: 1, list: [{ x: 1 }], o: { keep: true } }
+    const after = { a: 1, list: [{ x: 1, y: { deep: 2 } }, { z: 3 }], o: { keep: true, add: [1] }, n: null }
+    expect(diffPaths(before, after)).toEqual(["list.0.y", "list.1", "o.add", "n"])
+  })
+  it("finds nothing when nothing was added", () => {
+    const req = buildBefore(url, "example.com")
+    expect(diffPaths(req, structuredClone(req))).toEqual([])
   })
 })
 

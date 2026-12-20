@@ -1,4 +1,4 @@
-import { categoryCode } from "@/data/categories"
+import { categoryCode, splitTopic } from "@/data/categories"
 import { hashString } from "@/lib/seed"
 import type { BidRequest, DealMatch, Label } from "@/lib/types"
 
@@ -38,18 +38,34 @@ export function buildBefore(url: string, domain: string): BidRequest {
 type Site = { content?: Record<string, unknown> } & Record<string, unknown>
 type Imp = Record<string, unknown>
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null
+
+/**
+ * The paths present in `after` but not in `before`, outermost first, in document order
+ * ("site.cat", "imp.0.pmp"). A new object is one path; its children aren't listed again.
+ */
+export function diffPaths(before: unknown, after: unknown, prefix = ""): string[] {
+  if (!isObject(after)) return []
+  const out: string[] = []
+  for (const [key, value] of Object.entries(after)) {
+    const path = prefix ? `${prefix}.${key}` : key
+    const prior = isObject(before) ? (before as Record<string, unknown>)[key] : undefined
+    if (prior === undefined) out.push(path)
+    else out.push(...diffPaths(prior, value, path))
+  }
+  return out
+}
+
 /** Adds content categories, keywords, language and (when matched) the deal. */
 export function buildAfter(before: BidRequest, label: Label, deal: DealMatch): { after: BidRequest; addedPaths: string[] } {
   const after = structuredClone(before) as { site: Site; imp: Imp[] } & BidRequest
-  const addedPaths = ["site.cattax", "site.cat", "site.content"]
 
   after.site.cattax = 7
-  after.site.cat = [categoryCode(label.primary_topic)]
+  // A quick label's sub-topic is a guess, so buyers only get its parent category (Plan §6).
+  const topic = label.label_type === "quick" ? splitTopic(label.primary_topic).parent : label.primary_topic
+  after.site.cat = [categoryCode(topic)]
   after.site.content = { keywords: label.keywords.join(","), language: label.language }
 
-  if (deal.matched) {
-    after.imp[0].pmp = { private_auction: 0, deals: [{ id: deal.deal.id }] }
-    addedPaths.push("imp.0.pmp")
-  }
-  return { after, addedPaths }
+  if (deal.matched) after.imp[0].pmp = { private_auction: 0, deals: [{ id: deal.deal.id }] }
+  return { after, addedPaths: diffPaths(before, after) }
 }

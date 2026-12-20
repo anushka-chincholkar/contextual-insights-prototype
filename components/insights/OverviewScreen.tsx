@@ -14,6 +14,7 @@ import { DealsCard } from "@/components/insights/DealsCard"
 import { PagesTable } from "@/components/insights/PagesTable"
 import { PageDetailPanel } from "@/components/insights/PageDetailPanel"
 import { cn } from "@/lib/utils"
+import { cleanUrl } from "@/lib/url"
 import { labelledPages, overviewStats } from "@/lib/site-stats"
 import type { SiteRecord } from "@/lib/types"
 
@@ -34,7 +35,16 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
   const router = useRouter()
   const stats = overviewStats(site)
   const pages = labelledPages(site)
-  const selected = pageUrl ? pages.find((p) => p.url === pageUrl) ?? null : null
+  // Stored URLs are cleaned (no trailing slash, no tracking), so a hand-typed link is too.
+  const wanted = React.useMemo(() => {
+    if (!pageUrl) return null
+    try {
+      return cleanUrl(pageUrl)
+    } catch {
+      return pageUrl
+    }
+  }, [pageUrl])
+  const selected = wanted ? pages.find((p) => p.url === wanted) ?? null : null
   const open = selected !== null
   const rowRefs = React.useRef(new Map<string, HTMLButtonElement>())
 
