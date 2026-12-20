@@ -17,6 +17,10 @@ export function env() {
     minSpacingMs: num("LLM_MIN_SPACING_MS", 6500),
     tpmBudget: num("LLM_TPM_BUDGET", 6500),
     pageWordLimit: num("PAGE_TEXT_WORD_LIMIT", 600),
+    maxPagesPerSite: num("MAX_PAGES_PER_SITE", 5),
+    visiblePages: num("PRECRAWL_VISIBLE_PAGES", 15),
+    maxNewSitesPerVisitor: num("MAX_NEW_SITES_PER_VISITOR", 3),
+    visitorSalt: process.env.VISITOR_SALT ?? "",
   }
 }
 

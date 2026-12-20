@@ -17,6 +17,10 @@ const env: Env = {
   minSpacingMs: 6500,
   tpmBudget: 6500,
   pageWordLimit: 600,
+  maxPagesPerSite: 5,
+  visiblePages: 15,
+  maxNewSitesPerVisitor: 3,
+  visitorSalt: "test-salt",
 }
 const output = {
   primary_topic: "Home & Garden > Home Improvement",

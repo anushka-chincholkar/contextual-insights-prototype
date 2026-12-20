@@ -18,7 +18,7 @@ const WINDOW_MS = 60_000
 export const dayKey = (now: number) => `llm-${new Date(now).toISOString().slice(0, 10)}`
 
 /** Retry a read-modify-write a few times on a lost race; a small overshoot is accepted after that. */
-async function update<T>(store: KV, key: string, init: T, change: (value: T) => T) {
+export async function update<T>(store: KV, key: string, init: T, change: (value: T) => T) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const row = await store.get<T>(key)
     const next = change(row ? row.data : init)

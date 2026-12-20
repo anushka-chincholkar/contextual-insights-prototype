@@ -11,7 +11,7 @@ import { LabellingCard } from "@/components/insights/LabellingCard"
 import { WhatsHappeningCard } from "@/components/insights/WhatsHappeningCard"
 import { exampleFor } from "@/data/examples"
 import { getBudget } from "@/lib/api"
-import { startExampleCrawl, startSiteClassify } from "@/lib/runners"
+import { startExampleCrawl, startSiteCrawl } from "@/lib/runners"
 import { useStore } from "@/lib/store"
 import { domainOf, isWebAddress, INVALID_URL_MESSAGE } from "@/lib/url"
 
@@ -30,6 +30,14 @@ export function AddScreen() {
 
   const active = crawl !== null && (crawl.phase === "finding" || crawl.phase === "labelling")
   const failed = crawl?.phase === "failed" ? crawl.error : null
+  const limitReached = crawl?.phase === "failed" && crawl.errorKind === "visitor_limit"
+  const refetchBudget = budget.refetch
+
+  // Discovery may have spent one of today's sites: refresh the count once it's done.
+  const phase = crawl?.phase
+  React.useEffect(() => {
+    if (phase && phase !== "finding") void refetchBudget()
+  }, [phase, refetchBudget])
 
   // Handover: when labelling finishes, the site overview opens in this screen's place.
   React.useEffect(() => {
@@ -50,8 +58,7 @@ export function AddScreen() {
       startExampleCrawl(example)
       return
     }
-    // P2: the pasted page is classified on its own; P4 adds discovery and the five-page pre-crawl.
-    startSiteClassify(input)
+    startSiteCrawl(input)
   }
 
   return (
@@ -60,7 +67,7 @@ export function AddScreen() {
       <PageContent>
         <CardGrid>
           {failed && (
-            <NoticeBanner variant="error" className="col-span-12">
+            <NoticeBanner variant={limitReached ? "info" : "error"} className="col-span-12">
               {failed}
             </NoticeBanner>
           )}

@@ -3,14 +3,18 @@
 import { create } from "zustand"
 import { persist, createJSONStorage } from "zustand/middleware"
 import { pageFromLabel } from "@/lib/fixtures/site"
-import type { PageRecord, SiteRecord, TraceResult } from "@/lib/types"
+import type { DiscoveredPage, PageRecord, SiteRecord, TraceResult } from "@/lib/types"
 
 /*
  * Client state (Plan §8), persisted to localStorage. Screens that read it render only in the
  * browser (use(browser()) inside Suspense), so the persisted state never mismatches server HTML.
  */
 
-export type CrawlPhase = "finding" | "labelling" | "done" | "failed"
+/**
+ * finding → labelling → done. After 45 s a crawl that's still labelling hands the overview
+ * over and carries on as "background", updating the site's rows in place (Plan D25).
+ */
+export type CrawlPhase = "finding" | "labelling" | "background" | "done" | "failed"
 
 export type Crawl = {
   domain: string
@@ -24,6 +28,14 @@ export type Crawl = {
   startedAt: number
   /** Set with phase "failed": the message shown on screen 1. */
   error?: string
+  /** The visitor limit is an info banner, not an error (Brief §7 screen 1 states). */
+  errorKind?: "visitor_limit"
+  /** Discovered pages held back for "A page we haven't seen" (Plan D8). */
+  unseenPool?: DiscoveredPage[]
+  /** Banners collected while labelling, shown on the overview. */
+  notices?: { text: string; variant: "info" | "warning" }[]
+  /** Screen 1 has already opened the overview for this crawl. */
+  navigated?: boolean
 }
 
 export type Upgrade = {
@@ -49,7 +61,11 @@ type Actions = {
   patchCrawl: (patch: Partial<Crawl>) => void
   patchCrawlPage: (url: string, patch: Partial<PageRecord>) => void
   finishCrawl: (site: SiteRecord) => void
+  /** 45 s handover: show the overview now, keep labelling in the background (Plan D25). */
+  handoverCrawl: (site: SiteRecord) => void
   clearCrawl: () => void
+  patchSite: (domain: string, patch: Partial<SiteRecord>) => void
+  patchSitePage: (domain: string, url: string, patch: Partial<PageRecord>) => void
   addRecent: (result: TraceResult) => void
   queueUpgrade: (domain: string, url: string) => void
   completeUpgrade: (domain: string, url: string) => void
@@ -81,7 +97,25 @@ export const useStore = create<State & Actions>()(
           recent: { ...s.recent, [site.domain]: [] },
           upgrades: Object.fromEntries(Object.entries(s.upgrades).filter(([, u]) => u.domain !== site.domain)),
         })),
+      handoverCrawl: (site) =>
+        set((s) => ({
+          sites: { ...s.sites, [site.domain]: site },
+          currentSite: site.domain,
+          crawl: s.crawl ? { ...s.crawl, phase: "background" } : null,
+          recent: { ...s.recent, [site.domain]: [] },
+          upgrades: Object.fromEntries(Object.entries(s.upgrades).filter(([, u]) => u.domain !== site.domain)),
+        })),
       clearCrawl: () => set({ crawl: null }),
+      patchSite: (domain, patch) =>
+        set((s) => (s.sites[domain] ? { sites: { ...s.sites, [domain]: { ...s.sites[domain], ...patch } } } : s)),
+      patchSitePage: (domain, url, patch) =>
+        set((s) => {
+          const site = s.sites[domain]
+          if (!site) return s
+          return {
+            sites: { ...s.sites, [domain]: { ...site, pages: site.pages.map((p) => (p.url === url ? { ...p, ...patch } : p)) } },
+          }
+        }),
 
       addRecent: (result) =>
         set((s) => ({

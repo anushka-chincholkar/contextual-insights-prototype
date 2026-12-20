@@ -2,18 +2,19 @@
 
 import { exampleFor, type ExampleSite } from "@/data/examples"
 import { announce } from "@/lib/announce"
-import { ApiRequestError, classifyPage } from "@/lib/api"
-import { pageFromLabel, queuedPages, siteFromExample } from "@/lib/fixtures/site"
+import { ApiRequestError, discoverSite, quickLabelPage } from "@/lib/api"
+import { queuedPages, siteFromExample } from "@/lib/fixtures/site"
 import { estimateUpliftRange } from "@/lib/price"
-import { titleFromSlug } from "@/lib/quick-label"
-import { useStore } from "@/lib/store"
-import { cleanUrl, domainOf, pathOf, sectionOf } from "@/lib/url"
-import type { Label, SiteRecord } from "@/lib/types"
+import { classifyUntilSettled, enqueue } from "@/lib/queue"
+import { quickLabel } from "@/lib/quick-label"
+import { useStore, type Crawl } from "@/lib/store"
+import { cleanUrl, domainOf } from "@/lib/url"
+import type { DiscoverResponse, Label, PageRecord, SiteRecord } from "@/lib/types"
 
 /*
  * Scripted flows for the example sites (Plan D14). They run outside React, so navigating away
  * mid-crawl doesn't stop them, and they resume from the persisted state after a reload.
- * P4 replaces the crawl with the real discover + classify queue for pasted sites.
+ * Pasted sites use the real discover + classify queue further down.
  */
 
 export const EXAMPLE_TIMING = {
@@ -29,6 +30,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 let activeCrawl: number | null = null
 
 export function startExampleCrawl(example: ExampleSite) {
+  settleBackgroundCrawl()
   useStore.getState().startCrawl({
     domain: example.domain,
     isExample: true,
@@ -49,7 +51,7 @@ export function resumeCrawl() {
   if (crawl?.phase === "failed") useStore.getState().clearCrawl()
   if (!crawl || crawl.phase === "done" || crawl.phase === "failed" || activeCrawl === crawl.startedAt) return
   if (!crawl.isExample) {
-    void runSingleClassify()
+    void runSiteCrawl()
     return
   }
   const example = exampleFor(crawl.domain)
@@ -126,103 +128,222 @@ export function resumeUpgrades() {
 }
 
 /*
- * P2 temporary path (Plan §10): a pasted page that isn't an example is classified on its own,
- * then the overview opens with that page (added to any pages already analysed for the site).
- * P4 replaces this with discovery and the five-page pre-crawl queue.
+ * Pre-crawl for a pasted site (PRD F3 and F4, Plan §3.1, D25):
+ *   finding: POST /api/discover finds and chooses the pages (or returns a site already analysed);
+ *   labelling: quick labels for the shown pages (4 at a time), and the chosen pages through the
+ *     shared one-at-a-time queue to /api/classify;
+ *   at 45 s, if pages are still labelling, the overview opens anyway ("background") and the
+ *     remaining rows update in place; when everything settles the crawl ends.
+ * Like the example crawl it runs outside React and resumes from the persisted state.
  */
-const BUDGET_NOTICE = "Today's page analysis allowance is used up, so this page has a quick label for now. Try again tomorrow."
+export const HANDOVER_MS = 45_000
+const QUICK_CONCURRENCY = 4
+const DISCOVER_FAILED = "We couldn't look through your site. Try again."
+const NOTICE = {
+  unreadable: { text: "Some pages couldn't be read, so they have quick labels from their address.", variant: "warning" as const },
+  budget: { text: "Today's page analysis allowance is used up, so some pages have quick labels for now. Try again tomorrow.", variant: "info" as const },
+  failed: { text: "We couldn't classify some pages, so they have quick labels for now.", variant: "warning" as const },
+}
 
-export function startSiteClassify(input: string) {
-  const url = cleanUrl(input)
-  const path = pathOf(url)
+export function startSiteCrawl(input: string) {
+  settleBackgroundCrawl()
   useStore.getState().startCrawl({
-    domain: domainOf(url),
+    domain: domainOf(cleanUrl(input)),
     isExample: false,
     startUrl: input,
-    phase: "labelling",
-    found: 1,
-    chosen: [url],
-    pages: [{ url, path, section: sectionOf(path), title: titleFromSlug(url), state: "analysing" }],
+    phase: "finding",
+    found: null,
+    chosen: [],
+    pages: [],
     startedAt: Date.now(),
   })
-  void runSingleClassify()
+  void runSiteCrawl()
 }
 
-async function runSingleClassify() {
+/**
+ * Starting another site stops a crawl that's labelling in the background: its unfinished rows
+ * keep the quick labels they already show.
+ */
+export function settleBackgroundCrawl() {
+  const store = useStore.getState()
+  const crawl = store.crawl
+  if (crawl?.phase !== "background") return
+  for (const p of crawl.pages)
+    if (p.state === "queued" || p.state === "analysing") store.patchSitePage(crawl.domain, p.url, { state: "quick" })
+  store.clearCrawl()
+}
+
+/** A row as the overview shows it: every row has a label, quick until the full one lands. */
+export function siteRow(page: PageRecord): PageRecord {
+  const label = page.label ?? quickLabel(page.url, page.title)
+  const state = label.label_type === "full" ? "full" : page.state === "queued" || page.state === "analysing" ? page.state : "quick"
+  return { ...page, label, state }
+}
+
+export function buildSite(crawl: Crawl): SiteRecord {
+  const pages = crawl.pages.map(siteRow)
+  const notices = crawl.notices ?? []
+  return {
+    domain: crawl.domain,
+    isExample: false,
+    found: crawl.found ?? pages.length,
+    chosen: crawl.chosen,
+    pages,
+    unseenPool: (crawl.unseenPool ?? []).map((p) => ({ url: p.url, path: p.path, title: p.title, quick: quickLabel(p.url, p.title) })),
+    estimatedUplift: estimateUpliftRange(pages.map((p) => p.label!)),
+    analysedAt: Date.now(),
+    ...(notices.length > 0
+      ? { notice: notices.map((n) => n.text).join(" "), noticeVariant: notices.some((n) => n.variant === "warning") ? "warning" : "info" }
+      : {}),
+  }
+}
+
+async function runSiteCrawl() {
   const store = useStore.getState
-  const crawl = store().crawl
-  if (!crawl) return
-  const id = crawl.startedAt
+  const first = store().crawl
+  if (!first) return
+  const id = first.startedAt
   activeCrawl = id
-  const stillMine = () => store().crawl?.startedAt === id
-  const url = crawl.chosen[0]
+  const mine = () => store().crawl?.startedAt === id
+  const domain = first.domain
 
-  const fail = (message: string) => {
-    store().patchCrawlPage(url, { state: "failed" })
-    store().patchCrawl({ phase: "failed", error: message })
-    announce(message)
-    activeCrawl = null
-  }
-  const finish = async (label: Label, notice?: string) => {
-    store().patchCrawlPage(url, { state: label.label_type === "full" ? "full" : "unreadable", label })
-    announce(label.label_type === "full" ? "Page labelled" : "Quick label used")
-    await sleep(EXAMPLE_TIMING.handoverMs)
-    if (!stillMine()) return
-    store().finishCrawl(mergeSite(crawl.domain, label, notice))
-    announce("Labelling finished. Your site overview is open.")
-    activeCrawl = null
-  }
-
-  let retried = false
-  while (stillMine()) {
-    store().patchCrawlPage(url, { state: "analysing" })
-    let res
+  if (first.phase === "finding") {
+    let res: DiscoverResponse
     try {
-      res = await classifyPage(url, crawl.domain, "precrawl")
+      res = await discoverSite(cleanUrl(first.startUrl))
     } catch (error) {
-      if (stillMine()) fail(error instanceof ApiRequestError ? error.message : "Couldn't classify this page. Try another article.")
+      if (!mine()) return
+      const limit = error instanceof ApiRequestError && error.code === "visitor_limit"
+      const message = error instanceof ApiRequestError ? error.message : DISCOVER_FAILED
+      store().patchCrawl({ phase: "failed", error: message, ...(limit ? { errorKind: "visitor_limit" as const } : {}) })
+      announce(message)
+      activeCrawl = null
       return
     }
-    if (!stillMine()) return
-    switch (res.status) {
-      case "ok":
-        return finish(res.label)
-      case "wait":
-        // Another analysis has the shared slot; show the row as queued and try again (Plan D5).
-        store().patchCrawlPage(url, { state: "queued" })
-        await sleep(res.retryAfterMs)
-        continue
-      case "retry":
-        if (!retried) {
-          retried = true
-          continue
-        }
-        return fail("Couldn't classify this page. Try another article.")
-      case "unreadable":
-        return finish(res.label, `${res.reason}, so this page has a quick label from its address.`)
-      case "budget":
-        return finish(res.label, BUDGET_NOTICE)
-      case "failed":
-        return fail(res.message)
+    if (!mine()) return
+    if (res.isExample) {
+      const example = exampleFor(res.domain)
+      if (example) startExampleCrawl(example)
+      return
+    }
+    const labels = new Map((res.labels ?? []).map((l) => [l.url, l]))
+    const pages: PageRecord[] = res.visible.map((p) => {
+      const label = labels.get(p.url)
+      return label ? { ...p, state: label.label_type === "full" ? "full" : "quick", label } : { ...p, state: "queued" }
+    })
+    store().patchCrawl({
+      found: res.found,
+      chosen: res.chosen,
+      pages,
+      unseenPool: res.unseenPool,
+      phase: "labelling",
+      notices: res.notice ? [{ text: res.notice, variant: "info" }] : [],
+    })
+    announce(res.cached ? "This site was analysed before. Opening it." : `${res.found} pages found`)
+  }
+
+  const crawlNow = () => store().crawl!
+  const chosen = crawlNow().chosen
+
+  /** Update a row on screen 1 and, after the handover, on the overview too. */
+  const setPage = (url: string, patch: Partial<PageRecord>) => {
+    store().patchCrawlPage(url, patch)
+    const c = store().crawl
+    if (c?.phase !== "background") return
+    const row = c.pages.find((p) => p.url === url)
+    if (row) store().patchSitePage(domain, url, siteRow(row))
+  }
+  const addNotice = (notice: { text: string; variant: "info" | "warning" }) => {
+    const c = crawlNow()
+    if ((c.notices ?? []).some((n) => n.text === notice.text)) return
+    store().patchCrawl({ notices: [...(c.notices ?? []), notice] })
+    if (store().crawl?.phase === "background") {
+      const site = buildSite(crawlNow())
+      store().patchSite(domain, { notice: site.notice, noticeVariant: site.noticeVariant })
     }
   }
-}
 
-/** The site record after one more page: earlier pages for the domain are kept. */
-function mergeSite(domain: string, label: Label, notice?: string): SiteRecord {
-  const existing = useStore.getState().sites[domain]
-  const others = (existing?.pages ?? []).filter((p) => p.url !== label.url)
-  const pages = [pageFromLabel(label), ...others]
-  const labels = pages.flatMap((p) => (p.label ? [p.label] : []))
-  return {
-    domain,
-    isExample: false,
-    found: pages.length,
-    chosen: [...new Set([label.url, ...(existing?.chosen ?? [])])].slice(0, 5),
-    pages,
-    unseenPool: existing?.unseenPool ?? [],
-    estimatedUplift: estimateUpliftRange(labels),
-    analysedAt: Date.now(),
-    notice,
+  const handover = setTimeout(
+    () => {
+      const c = store().crawl
+      if (!c || c.startedAt !== id || c.phase !== "labelling") return
+      store().handoverCrawl(buildSite(c))
+      announce("Your site overview is open. The remaining pages keep labelling here.")
+    },
+    Math.max(0, id + HANDOVER_MS - Date.now())
+  )
+
+  const quickLoop = async () => {
+    const todo = crawlNow().pages.filter((p) => !chosen.includes(p.url) && !p.label)
+    const worker = async () => {
+      while (todo.length > 0 && mine()) {
+        const page = todo.shift()!
+        let label: Label
+        try {
+          label = await quickLabelPage(page.url, page.title)
+        } catch {
+          label = quickLabel(page.url, page.title)
+        }
+        if (mine()) setPage(page.url, { state: "quick", label })
+      }
+    }
+    await Promise.all(Array.from({ length: QUICK_CONCURRENCY }, worker))
   }
+
+  const fullLoop = async () => {
+    for (const url of chosen) {
+      const page = crawlNow().pages.find((p) => p.url === url)
+      if (!page || page.state === "full" || page.state === "unreadable" || page.state === "failed") continue
+      const outcome = await enqueue(() =>
+        classifyUntilSettled(url, domain, "precrawl", {
+          cancelled: () => !mine(),
+          onWaiting: () => mine() && setPage(url, { state: "queued" }),
+          onAnalysing: () => mine() && setPage(url, { state: "analysing" }),
+        })
+      )
+      if (!mine() || outcome.kind === "cancelled") return
+      switch (outcome.kind) {
+        case "full": {
+          setPage(url, { state: "full", label: outcome.label })
+          const done = crawlNow().pages.filter((p) => chosen.includes(p.url) && p.state === "full").length
+          announce(`Page ${done} of ${chosen.length} labelled`)
+          break
+        }
+        case "quick":
+          setPage(url, { state: outcome.why === "unreadable" ? "unreadable" : "quick", label: outcome.label })
+          addNotice(NOTICE[outcome.why])
+          break
+        case "failed":
+          setPage(url, { state: "failed", label: quickLabel(url, page.title) })
+          addNotice(NOTICE.failed)
+          break
+      }
+    }
+  }
+
+  await Promise.all([quickLoop(), fullLoop()])
+  clearTimeout(handover)
+  if (!mine()) return
+  activeCrawl = null
+
+  const c = crawlNow()
+  if (c.phase === "background") {
+    // The overview is already open: settle its rows and end the crawl.
+    const finished = buildSite(c)
+    const rows = new Map(finished.pages.map((p) => [p.url, p]))
+    const site = store().sites[domain]
+    store().patchSite(domain, {
+      pages: site ? site.pages.map((p) => rows.get(p.url) ?? p) : finished.pages,
+      estimatedUplift: finished.estimatedUplift,
+      notice: finished.notice,
+      noticeVariant: finished.noticeVariant,
+    })
+    store().clearCrawl()
+    announce("All pages labelled.")
+    return
+  }
+  await sleep(EXAMPLE_TIMING.handoverMs)
+  if (!mine()) return
+  store().finishCrawl(buildSite(c))
+  announce("Labelling finished. Your site overview is open.")
 }
