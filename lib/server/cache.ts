@@ -10,7 +10,8 @@ import type { Label } from "@/lib/types"
  * instance's memory, the context-store stand-in that /api/ad-request reads first (D7).
  */
 export function labelKey(url: string): string {
-  return `${domainOf(url)}/${encodeURIComponent(pathOf(url))}`
+  // Blobs decodes %-escapes in keys, so the path is base64url-encoded to round-trip intact.
+  return `${domainOf(url)}/${Buffer.from(pathOf(url)).toString("base64url")}`
 }
 
 function exampleLabel(url: string): Label | null {

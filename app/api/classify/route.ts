@@ -31,5 +31,10 @@ export async function POST(request: Request) {
   const site = body.site.toLowerCase().replace(/^www\./, "")
   if (domainOf(cleanUrl(body.url)) !== site) return fail(400, "other_domain", `Paste a page from ${site}`)
 
-  return Response.json(await classifyPage(body.url))
+  try {
+    return Response.json(await classifyPage(body.url))
+  } catch (error) {
+    console.error("[classify] unhandled", error)
+    return fail(500, "server_error", "Couldn't classify this page. Try again.")
+  }
 }

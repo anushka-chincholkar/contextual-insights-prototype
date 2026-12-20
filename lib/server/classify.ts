@@ -40,13 +40,17 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
   const started = now()
   const left = () => DEADLINE_MS - (now() - started)
   const url = cleanUrl(rawUrl)
+  // Step timings go to the function log, to show where a slow request spends its time.
+  const mark = (step: string) => console.info(`[classify] ${step} at ${now() - started} ms`)
 
   const cached = await getLabel(url)
+  mark("cache read")
   if (cached?.label_type === "full") return { status: "ok", label: cached, cached: true }
 
   if (!settings.groqApiKey) return { status: "failed", message: "Page analysis isn't set up on this server yet." }
 
   const page = await (deps.fetchPage ?? fetchPage)(url, Math.min(FETCH_MS, left() - RESERVE_MS))
+  mark(page.ok ? "page fetched" : `page fetch failed (${page.kind})`)
   if (!page.ok) {
     if (page.kind === "unsafe") return { status: "failed", message: page.detail }
     // A missing page gets no label: there's nothing to place ads beside.
@@ -60,6 +64,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
   const fallback = () => quickLabel(url, content.title)
 
   const claim = await claimSlot(settings, now())
+  mark(claim.ok ? "slot claimed" : "no slot")
   if (!claim.ok) {
     if ("budget" in claim) {
       const label = fallback()
@@ -74,6 +79,7 @@ export async function classifyPage(rawUrl: string, deps: ClassifyDeps = {}): Pro
   const ask = () => call({ apiKey: settings.groqApiKey, model, url, page: content, timeoutMs: left() - RESERVE_MS })
 
   let result: GroqResult = await ask()
+  mark(`model answered (${result.kind})`)
   if (result.kind === "invalid") {
     await recordUsage(result.tokens, now())
     if (left() < RETRY_MIN_MS) return { status: "retry" }

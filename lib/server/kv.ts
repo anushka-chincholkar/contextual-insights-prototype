@@ -41,28 +41,51 @@ class MemoryKV implements KV {
   }
 }
 
+// A storage call that hangs must not hold the request past Netlify's limit (D4).
+const STORAGE_MS = 2500
+function limited<T>(op: string, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Blobs ${op} took over ${STORAGE_MS} ms`)), STORAGE_MS)
+  })
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
+}
+
 class BlobsKV implements KV {
   constructor(private store: ReturnType<typeof getStore>) {}
 
   async get<T>(key: string) {
-    const row = await this.store.getWithMetadata(key, { type: "json" })
+    const row = await limited("get", this.store.getWithMetadata(key, { type: "json" }))
     return row ? { data: row.data as T, etag: row.etag ?? "" } : null
   }
   async set(key: string, value: unknown, options: WriteOptions = {}) {
-    const result = options.onlyIfNew
-      ? await this.store.setJSON(key, value, { onlyIfNew: true })
+    const write = options.onlyIfNew
+      ? this.store.setJSON(key, value, { onlyIfNew: true })
       : options.onlyIfMatch !== undefined
-        ? await this.store.setJSON(key, value, { onlyIfMatch: options.onlyIfMatch })
-        : await this.store.setJSON(key, value)
+        ? this.store.setJSON(key, value, { onlyIfMatch: options.onlyIfMatch })
+        : this.store.setJSON(key, value)
+    const result = await limited("set", write)
     return { modified: result.modified }
   }
   async list(prefix: string) {
-    const { blobs } = await this.store.list({ prefix })
+    const { blobs } = await limited("list", this.store.list({ prefix }))
     return blobs.map((b) => b.key)
   }
   async delete(key: string) {
-    await this.store.delete(key)
+    await limited("delete", this.store.delete(key))
   }
+}
+
+/*
+ * Netlify Blobs 11.1.15 never settles a read of a missing key on Netlify's runtime: the 404
+ * arrives in ~50 ms, then get()/getWithMetadata() hang (seen on a draft deploy, 2026-12-20).
+ * Reading the 404 body here and handing the library an empty 404 makes it return null.
+ */
+export const drainingFetch: typeof fetch = async (input, init) => {
+  const res = await fetch(input, init)
+  if (res.status !== 404) return res
+  await res.text().catch(() => "")
+  return new Response(null, { status: 404, statusText: res.statusText, headers: res.headers })
 }
 
 type Registry = { stores: Map<StoreName, KV>; warned: boolean }
@@ -74,7 +97,7 @@ export function kv(name: StoreName): KV {
   if (existing) return existing
   let store: KV
   try {
-    store = new BlobsKV(getStore({ name, consistency: "strong" }))
+    store = new BlobsKV(getStore({ name, consistency: "strong", fetch: drainingFetch }))
   } catch {
     if (!registry.warned) {
       console.info("[kv] No Netlify Blobs environment; using in-memory stores for this process.")
