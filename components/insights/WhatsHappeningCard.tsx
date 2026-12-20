@@ -6,9 +6,11 @@ import type { Crawl } from "@/lib/store"
 export function WhatsHappeningCard({ crawl }: { crawl: Crawl }) {
   const chosen = crawl.chosen
   const finding = crawl.phase === "finding"
-  const chosenDone = chosen.every((url) => crawl.pages.find((p) => p.url === url)?.state === "full")
+  // A chosen page is settled once it has any result: full, quick, unreadable or failed.
+  const settled = (state?: string) => state !== undefined && state !== "queued" && state !== "analysing"
+  const chosenDone = chosen.every((url) => settled(crawl.pages.find((p) => p.url === url)?.state))
   const others = crawl.pages.filter((p) => !chosen.includes(p.url))
-  const quickDone = others.every((p) => p.state === "quick" || p.state === "unreadable")
+  const quickDone = others.every((p) => settled(p.state))
 
   const steps: { name: string; detail?: string; status: Status }[] = [
     {
@@ -42,7 +44,7 @@ export function WhatsHappeningCard({ crawl }: { crawl: Crawl }) {
         ))}
       </ol>
       <p className="mt-4 border-t border-border pt-3 text-body-sm text-secondary">
-        When labelling finishes, your site overview opens here.
+        When labelling finishes, or after 45 seconds, your site overview opens here.
       </p>
     </Card>
   )

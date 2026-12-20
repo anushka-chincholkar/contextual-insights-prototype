@@ -13,6 +13,7 @@ import { TopicsCard } from "@/components/insights/TopicsCard"
 import { DealsCard } from "@/components/insights/DealsCard"
 import { PagesTable } from "@/components/insights/PagesTable"
 import { PageDetailPanel } from "@/components/insights/PageDetailPanel"
+import { useStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { cleanUrl } from "@/lib/url"
 import { labelledPages, overviewStats } from "@/lib/site-stats"
@@ -34,6 +35,12 @@ function hrefFor(domain: string, page: string | null, section: string | null) {
 export function OverviewScreen({ site, pageUrl, section }: Props) {
   const router = useRouter()
   const stats = overviewStats(site)
+  // After the 45 s handover the crawl carries on in the background (Plan D25).
+  const stillLabelling = useStore((s) =>
+    s.crawl?.phase === "background" && s.crawl.domain === site.domain
+      ? s.crawl.pages.filter((p) => p.state === "queued" || p.state === "analysing").length
+      : 0
+  )
   const pages = labelledPages(site)
   // Stored URLs are cleaned (no trailing slash, no tracking), so a hand-typed link is too.
   const wanted = React.useMemo(() => {
@@ -69,8 +76,13 @@ export function OverviewScreen({ site, pageUrl, section }: Props) {
       <div className="flex min-w-0 flex-1">
         <PageContent className={cn("min-w-0", open && "lg:max-w-none")}>
           <CardGrid>
-            {site.notice && (
+            {stillLabelling > 0 && (
               <NoticeBanner variant="info" className="col-span-12">
+                Still labelling {stillLabelling} {stillLabelling === 1 ? "page" : "pages"}. Their rows update here when they finish.
+              </NoticeBanner>
+            )}
+            {site.notice && (
+              <NoticeBanner variant={site.noticeVariant ?? "info"} className="col-span-12">
                 {site.notice}
               </NoticeBanner>
             )}

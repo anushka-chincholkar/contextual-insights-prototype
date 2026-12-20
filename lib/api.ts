@@ -3,7 +3,7 @@
 import { exampleFor } from "@/data/examples"
 import { runAdRequest, type AdRequestOutcome } from "@/lib/fixtures/ad-request"
 import { buildReport } from "@/lib/fixtures/report"
-import type { ApiError, ClassifyResponse, Report, SiteRecord } from "@/lib/types"
+import type { ApiError, BudgetResponse, ClassifyResponse, DiscoverResponse, Label, Report, SiteRecord } from "@/lib/types"
 
 /*
  * The one place the UI gets data from (Plan §1). In P1 every function returns fixtures, in the
@@ -13,12 +13,13 @@ import type { ApiError, ClassifyResponse, Report, SiteRecord } from "@/lib/types
 
 const latency = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export type Budget = { sitesRemaining: number; llmRemaining: number }
+export type Budget = BudgetResponse
 
-/** GET /api/budget (P4). */
+/** GET /api/budget: today's allowance for this visitor and the shared LLM cap. */
 export async function getBudget(): Promise<Budget> {
-  await latency(120)
-  return { sitesRemaining: 3, llmRemaining: 90 }
+  const res = await fetch("/api/budget", { cache: "no-store" })
+  if (!res.ok) throw new ApiRequestError("budget", "Couldn't read today's allowance.")
+  return (await res.json()) as Budget
 }
 
 /** POST /api/report (P7). */
@@ -62,3 +63,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 export function classifyPage(url: string, site: string, reason: "precrawl" | "upgrade") {
   return post<ClassifyResponse>("/api/classify", { url, site, reason })
 }
+
+/** POST /api/discover: find and choose a site's pages, or return them if already analysed. */
+export function discoverSite(url: string) {
+  return post<DiscoverResponse>("/api/discover", { url })
+}
+
+/** POST /api/quick-label: an instant rules-based label from the address and title. */
+export async function quickLabelPage(url: string, title?: string) {
+  return (await post<{ label: Label }>("/api/quick-label", { url, title })).label
+}
+

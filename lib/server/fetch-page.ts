@@ -17,9 +17,25 @@ export type FetchResult =
   | { ok: true; url: string; html: string; status: number }
   | { ok: false; kind: FetchErrorKind; detail: string }
 
+/** What the caller will read: a web page (default), a sitemap, or robots.txt. */
+export type Accept = "html" | "xml" | "text"
+
 type Deps = {
   fetch?: typeof fetch
   resolve?: (host: string) => Promise<string[]>
+  accept?: Accept
+}
+
+const ACCEPT_HEADER: Record<Accept, string> = {
+  html: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+  xml: "application/xml,text/xml;q=0.9,*/*;q=0.1",
+  text: "text/plain,*/*;q=0.1",
+}
+const TYPE_OK: Record<Accept, RegExp> = {
+  html: /text\/html|application\/xhtml\+xml/i,
+  // Many servers send sitemaps as text/plain or with no useful type.
+  xml: /xml|text\/plain|application\/octet-stream/i,
+  text: /text\//i,
 }
 
 async function resolveAll(host: string): Promise<string[]> {
@@ -66,6 +82,7 @@ async function readCapped(res: Response, signal: AbortSignal): Promise<string | 
 export async function fetchPage(input: string, timeoutMs: number, deps: Deps = {}): Promise<FetchResult> {
   const doFetch = deps.fetch ?? fetch
   const resolve = deps.resolve ?? resolveAll
+  const accept = deps.accept ?? "html"
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(new Error("timeout")), timeoutMs)
 
@@ -91,7 +108,7 @@ export async function fetchPage(input: string, timeoutMs: number, deps: Deps = {
         signal: controller.signal,
         headers: {
           "user-agent": USER_AGENT,
-          accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+          accept: ACCEPT_HEADER[accept],
           "accept-language": "en-GB,en;q=0.8",
         },
       })
@@ -107,13 +124,14 @@ export async function fetchPage(input: string, timeoutMs: number, deps: Deps = {
       if (!res.ok) return { ok: false, kind: "unreachable", detail: `HTTP ${res.status}` }
 
       const type = res.headers.get("content-type") ?? ""
-      if (!/text\/html|application\/xhtml\+xml/i.test(type)) return { ok: false, kind: "not_html", detail: type || "no content type" }
+      if (!TYPE_OK[accept].test(type)) return { ok: false, kind: "not_html", detail: type || "no content type" }
       const length = Number(res.headers.get("content-length") ?? 0)
       if (length > MAX_BYTES) return { ok: false, kind: "too_large", detail: `${length} bytes` }
 
       const html = await readCapped(res, controller.signal)
       if (html === null) return { ok: false, kind: "too_large", detail: "over 2 MB" }
       if (looksLikeBotWall(html)) return { ok: false, kind: "blocked", detail: "bot check page" }
+      if (accept === "xml" && /^\s*<!doctype html|^\s*<html/i.test(html)) return { ok: false, kind: "not_html", detail: "HTML instead of a sitemap" }
       return { ok: true, url: check.url.toString(), html, status: res.status }
     }
     return { ok: false, kind: "unreachable", detail: "Too many redirects" }

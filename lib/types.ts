@@ -65,8 +65,10 @@ export type SiteRecord = {
   /** Simulated, shown on the overview with the Simulated chip. */
   estimatedUplift: { low: number; high: number }
   analysedAt: number
-  /** Shown as an info banner on the overview, for example why a page only has a quick label. */
+  /** Shown as a banner on the overview, for example why some pages only have quick labels. */
   notice?: string
+  /** Warning for unreadable pages (Brief §8 "Fetch blocked"); info otherwise. */
+  noticeVariant?: "info" | "warning"
 }
 
 export type Deal = {
@@ -163,3 +165,30 @@ export type ClassifyResponse =
 
 /** Error body for 4xx and 5xx responses; message is shown to the reader as is (Plan §7). */
 export type ApiError = { error: { code: string; message: string } }
+
+/** A page found by discovery, before it has a label (Plan §7 /api/discover). */
+export type DiscoveredPage = { url: string; path: string; section: string; title: string }
+
+/** What discovery decided for a site; stored in the `sites` store (Plan §3.2). */
+export type SiteDiscovery = {
+  domain: string
+  /** Distinct pages found, before the cap. */
+  found: number
+  /** Up to PRECRAWL_VISIBLE_PAGES pages shown and labelled, chosen pages first. */
+  visible: DiscoveredPage[]
+  /** Up to MAX_PAGES_PER_SITE URLs sent for full analysis. */
+  chosen: string[]
+  /** Pages held back for "A page we haven't seen" (Plan D8). */
+  unseenPool: DiscoveredPage[]
+  source: "sitemap" | "links" | "pasted"
+  createdAt: number
+  /** Why discovery fell short, shown on the overview. */
+  notice?: string
+}
+
+export type DiscoverResponse =
+  | ({ cached: boolean; isExample: false; labels?: Label[] } & SiteDiscovery)
+  | { cached: false; isExample: true; domain: string }
+
+export type BudgetResponse = { llmRemaining: number; sitesRemaining: number }
+
